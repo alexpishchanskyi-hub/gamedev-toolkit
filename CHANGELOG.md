@@ -4,6 +4,22 @@ All notable changes to this project are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); each plugin carries its own version in
 `plugin.json`.
 
+## [0.2.0] - Unreleased
+
+### Added
+- **core** 0.2.0: `game-localization` with `loc_check.py`. Checks Godot CSV and .po/.pot,
+  Unity Localization String Table CSV exports, Unreal .po exports and generic key + locale
+  CSVs. It finds placeholder mismatches (`{name}`, `%d`, `%1$s`, Smart Strings), broken
+  rich-text tags, missing and fuzzy translations per locale, duplicate and empty keys,
+  unquoted commas, non-UTF-8 files, PO plural-form and template drift, Godot translations
+  missing from `project.godot`, and (with `--code`) `tr()` keys that no table defines.
+- **unity** 0.2.0: `unity-asmdef-graph` with `asmdef_graph.py`. Draws the assembly graph as
+  Mermaid or Graphviz and finds cycles, unresolved or mixed name/GUID references, duplicate
+  names, player assemblies that reference Editor-only/test assemblies or assemblies built
+  for fewer platforms, Editor folders inside runtime asmdef folders, and `UnityEditor` code
+  outside `#if UNITY_EDITOR`.
+- Fixtures and tests for both checkers.
+
 ## [0.1.0] - 2026-11-05
 
 ### Added

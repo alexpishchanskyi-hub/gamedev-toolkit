@@ -1,7 +1,7 @@
 {
   "name": "core",
-  "version": "0.1.0",
-  "description": "Engine-agnostic game-dev skills: repo setup with Git LFS, game feel, performance budgets.",
+  "version": "0.2.0",
+  "description": "Engine-agnostic game-dev skills: repo setup with Git LFS, translation checks, game feel, performance budgets.",
   "author": {
     "name": "flxnsee",
     "url": "https://github.com/flxnsee"
@@ -12,7 +12,9 @@
     "agent-skills",
     "git-lfs",
     "game-feel",
-    "performance"
+    "performance",
+    "localization",
+    "i18n"
   ],
   "homepage": "https://github.com/flxnsee/gamedev-toolkit",
   "repository": "https://github.com/flxnsee/gamedev-toolkit"
