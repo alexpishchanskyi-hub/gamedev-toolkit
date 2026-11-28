@@ -23,7 +23,14 @@ All notable changes to this project are documented here. Versions follow
   symbols, Unity `_DoNotShip` folders, files no depot uploads, `SetLive "default"`. Also
   checks store and library art against Steam's 2024 sizes. The skill covers the release
   timeline and SteamCMD uploads.
-- Fixtures and tests for all three checkers.
+- **unity**: `unity-csharp` with `unity_csharp_lint.py`. Lints C# against the project's
+  Unity version, Active Input Handling and packages: Unity 6 renames in both directions
+  (`linearVelocity`, `PhysicsMaterial`, `FindObjectOfType`, `Awaitable`), legacy `Input` with
+  the Input System only, Cinemachine 2/3 namespaces, `using` namespaces from missing
+  packages, `?.`/`??` on Unity objects, `new` on MonoBehaviours and ScriptableObjects,
+  class/file name mismatches, and GetComponent, Find, forces and allocations in Update.
+  The skill covers lifecycle, serialization, Input System, movement and async patterns.
+- Fixtures and tests for all four checkers.
 
 ## [0.1.0] - 2026-11-05
 

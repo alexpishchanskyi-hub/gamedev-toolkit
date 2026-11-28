@@ -4,7 +4,7 @@
 
 [![ci](https://github.com/flxnsee/gamedev-toolkit/actions/workflows/ci.yml/badge.svg)](https://github.com/flxnsee/gamedev-toolkit/actions/workflows/ci.yml)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![skills: 15](https://img.shields.io/badge/skills-15-8957e5.svg)](#skills)
+[![skills: 16](https://img.shields.io/badge/skills-16-8957e5.svg)](#skills)
 [![Agent Skills](https://img.shields.io/badge/Agent%20Skills-compatible-2ea44f.svg)](https://agentskills.io/specification)
 ![Godot 4](https://img.shields.io/badge/Godot-4-478cbf?logo=godotengine&logoColor=white)
 ![Unity](https://img.shields.io/badge/Unity-2021.3%2B-222c37?logo=unity&logoColor=white)
@@ -14,8 +14,9 @@
 Works with Claude Code, Codex, Cursor and any agent that supports
 [Agent Skills](https://agentskills.io/specification).
 
-AI coding agents write Godot 3 code in Godot 4 projects, lose Unity `.meta` files, forget
-`UPROPERTY` on pointers, and export Blender models rotated -90°. gamedev-toolkit gives them
+AI coding agents write Godot 3 code in Godot 4 projects, mix Unity 2022 and Unity 6 APIs,
+lose Unity `.meta` files, forget `UPROPERTY` on pointers, and export Blender models rotated
+-90°. gamedev-toolkit gives them
 engine-specific know-how **plus tested scripts** that examine your actual project, find what
 is broken and say how to fix it. No role-play agents, no "you are a senior game designer"
 prompts: just tools that work.
@@ -51,6 +52,7 @@ Then ask: *"check my Godot project before I export it"*. More options in [Instal
 | | `godot-headless-ci` | Headless import/test/export + GitHub Actions template that releases on tags | ✅ |
 | **unity** | `unity-project-hygiene` | Missing/orphan `.meta`, duplicate GUIDs, binary scenes, serialization mode, tracked `Library/` | ✅ |
 | | `unity-batchmode` | Headless tests and builds with a build script that sets a real exit code | ✅ |
+| | `unity-csharp` | Unity C# for the project's real version: Unity 6 renames both ways, legacy Input vs Input System, Cinemachine 2/3, missing packages, fake-null `?.`, `new` MonoBehaviour, per-frame GetComponent/Find | ✅ |
 | | `unity-asmdef-graph` | Assembly graph (Mermaid/Graphviz) + checks: cycles, Editor-only references from player code, Editor folders in runtime asmdefs, unguarded `UnityEditor` | ✅ |
 | **unreal** | `unreal-cpp-gameplay` | UE5 C++ that compiles first time: GC rules, `TObjectPtr`, Enhanced Input, Build.cs modules, replication | |
 | | `unreal-project-hygiene` | `.uproject`/modules/targets check, `.generated.h` order, raw `UObject*` without `UPROPERTY`, LFS | ✅ |
@@ -88,6 +90,7 @@ python plugins/godot/skills/godot-project-lint/scripts/godot_lint.py path/to/pro
 python plugins/unity/skills/unity-project-hygiene/scripts/unity_meta_check.py path/to/project
 python plugins/unreal/skills/unreal-project-hygiene/scripts/ue_project_check.py path/to/project
 python plugins/unity/skills/unity-asmdef-graph/scripts/asmdef_graph.py path/to/project --graph mermaid
+python plugins/unity/skills/unity-csharp/scripts/unity_csharp_lint.py path/to/project
 python plugins/core/skills/game-localization/scripts/loc_check.py path/to/locale --code path/to/project
 python plugins/core/skills/steam-release-checklist/scripts/steam_check.py path/to/steam/scripts --assets path/to/steam-art
 blender -b model.blend --python plugins/blender/skills/blender-scene-audit/scripts/scene_audit.py
@@ -102,6 +105,7 @@ blender -b model.blend --python plugins/blender/skills/blender-scene-audit/scrip
 - "The jump feels floaty, fix it"
 - "Why does my game drop to 40 FPS when enemies spawn?"
 - "The Unity build fails but it works in the editor"
+- "Write a player controller for my Unity 6 project"
 - "Check the French translation the translator sent back"
 - "What's left before we can launch on Steam?"
 
