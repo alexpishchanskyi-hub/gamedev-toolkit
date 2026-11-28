@@ -1,0 +1,15 @@
+keys,en,fr,de,_notes,English
+HELLO,"Hello, {name}!","Bonjour, {name} !","Hallo, {nom}!",greeting,
+SCORE,Score: %d,Score : %d,Punkte: %s,,
+COINS,%d coins in %s,%s : %d pièces,%d Münzen in %s,,
+TITLE,[b]Main menu[/b],[b]Menu principal[/b],[b]Hauptmenü,,
+OK_BTN,OK,OK,OK,,
+QUIT,Quit ,Quitter ,Beenden,,
+MENU_TITLE,Main Menu,Main Menu,,,
+HELLO,dup,dup,dup,,
+,orphan text,,,,
+BAD_ROW,Hello, world,Bonjour,Hallo,,
+"KEY_SPACE ",Space,Espace,Leertaste,,
+MULTI,"Line one
+line two","Ligne un
+ligne deux",Zeile eins,,

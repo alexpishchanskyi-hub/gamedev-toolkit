@@ -23,6 +23,7 @@ def load(rel: str, name: str):
 godot_lint = load("plugins/godot/skills/godot-project-lint/scripts/godot_lint.py", "godot_lint")
 unity_check = load("plugins/unity/skills/unity-project-hygiene/scripts/unity_meta_check.py", "unity_check")
 asmdef_graph = load("plugins/unity/skills/unity-asmdef-graph/scripts/asmdef_graph.py", "asmdef_graph")
+loc_check = load("plugins/core/skills/game-localization/scripts/loc_check.py", "loc_check")
 ue_check = load("plugins/unreal/skills/unreal-project-hygiene/scripts/ue_project_check.py", "ue_check")
 gen_repo = load("plugins/core/skills/game-repo-setup/scripts/gen_repo_files.py", "gen_repo")
 validator = load("tools/validate_skills.py", "validator")
@@ -205,6 +206,106 @@ class AsmdefGraphTest(unittest.TestCase):
         self.assertIn("n_Game_Gameplay --> n_Game_Tools_Editor", graph)
         self.assertIn("class n_Game_AI cycle", graph)
         self.assertIn("n_Game_AI -> n_Game_Combat;", asmdef_graph.render_graph(self.rep, "dot"))
+
+
+class LocCheckTest(unittest.TestCase):
+    LOC = FIX / "localization"
+    UI = "godot_project/locale/ui.csv"
+    DE = "godot_project/locale/de.po"
+    FR = "godot_project/locale/fr.po"
+
+    @classmethod
+    def setUpClass(cls):
+        cls.rep = loc_check.check([cls.LOC], code=cls.LOC / "godot_project")
+        cls.found = [(f["code"], f["file"], f["line"], f["locale"]) for f in cls.rep["findings"]]
+
+    def has(self, code, file, line=None, locale=None):
+        return any(c == code and f == file and (line is None or l == line) and (locale is None or lo == locale)
+                   for c, f, l, lo in self.found)
+
+    def finding(self, code, file):
+        return next(f for f in self.rep["findings"] if f["code"] == code and f["file"] == file)
+
+    def test_tables_detected(self):
+        fmts = {t["file"]: t["format"] for t in self.rep["tables"]}
+        self.assertEqual(fmts, {
+            self.UI: "godot-csv", self.DE: "po", self.FR: "po", "godot_project/locale/messages.pot": "pot",
+            "unity/StringTable.csv": "unity-csv", "unreal/Content/Localization/Game/fr/Game.po": "po"})
+        # data tables are skipped: items.csv is imported with "keep", data.csv has one language-like column
+        self.assertFalse(any("items.csv" in f or "data.csv" in f for _, f, _, _ in self.found))
+        unreal = next(t for t in self.rep["tables"] if t["file"].startswith("unreal/"))
+        self.assertEqual(list(unreal["locales"]), ["fr"])  # locale from the folder name, no Language header
+
+    def test_csv_structure(self):
+        self.assertTrue(self.has("bad-locale", self.UI, 1))
+        self.assertTrue(self.has("duplicate-key", self.UI, 9))
+        self.assertTrue(self.has("empty-key", self.UI, 10))
+        self.assertTrue(self.has("malformed-row", self.UI, 11))
+        self.assertTrue(self.has("key-whitespace", self.UI, 12))
+        self.assertTrue(self.has("not-utf8", "generic/excel_ansi.csv"))
+
+    def test_placeholders(self):
+        self.assertTrue(self.has("placeholder-mismatch", self.UI, 2, "de"))   # {nom} instead of {name}
+        self.assertTrue(self.has("placeholder-mismatch", self.UI, 3, "de"))   # %s instead of %d
+        self.assertTrue(self.has("placeholder-mismatch", self.UI, 4, "fr"))   # %s %d reordered
+        self.assertTrue(self.has("placeholder-mismatch", "unity/StringTable.csv", 3, "ja"))  # smart string lost {count}
+        self.assertTrue(self.has("placeholder-mismatch", "unreal/Content/Localization/Game/fr/Game.po", 8, "fr"))
+        self.assertTrue(self.has("placeholder-mismatch", self.DE, 13, "de"))  # %s in an extra plural form
+        # correct translations, French spacing and Unity smart-string plurals are fine
+        self.assertFalse(self.has("placeholder-mismatch", self.UI, 2, "fr"))
+        self.assertFalse(self.has("placeholder-mismatch", "unity/StringTable.csv", 3, "fr"))
+        self.assertFalse(self.has("placeholder-mismatch", self.FR))           # fuzzy entries are not checked
+
+    def test_text_warnings(self):
+        self.assertTrue(self.has("tag-mismatch", self.UI, 5, "de"))
+        self.assertTrue(self.has("tag-mismatch", "unity/StringTable.csv", 4, "fr"))
+        self.assertFalse(self.has("tag-mismatch", "unreal/Content/Localization/Game/fr/Game.po"))  # <Bold>..</> intact
+        self.assertTrue(self.has("whitespace-mismatch", self.UI, 7, "de"))
+        self.assertFalse(self.has("whitespace-mismatch", self.UI, 7, "fr"))
+        self.assertTrue(self.has("newline-mismatch", self.UI, 13, "de"))
+        self.assertTrue(self.has("same-as-source", self.UI, 8, "fr"))
+        self.assertFalse(self.has("same-as-source", "unity/StringTable.csv"))  # 'HP' + tags is too short to flag
+
+    def test_coverage(self):
+        self.assertTrue(self.has("missing-translation", self.UI, 8, "de"))
+        self.assertTrue(self.has("missing-translation", self.DE, 9, "de"))
+        self.assertTrue(self.has("fuzzy", self.FR, 20, "fr"))
+        ui = next(t for t in self.rep["tables"] if t["file"] == self.UI)
+        self.assertEqual(ui["locales"]["de"], {"translated": 8, "total": 9})
+        self.assertEqual(self.finding("missing-translation", self.UI)["severity"], "warning")
+        strict = loc_check.check([self.LOC], strict=True)
+        self.assertTrue(all(f["severity"] == "error" for f in strict["findings"]
+                            if f["code"] in ("missing-translation", "fuzzy", "outdated-po")))
+
+    def test_po_rules(self):
+        self.assertTrue(self.has("plural-count", self.DE, 13, "de"))
+        self.assertTrue(self.has("duplicate-key", self.DE, 26))
+        self.assertTrue(self.has("po-syntax", self.DE, 28))
+        self.assertIn("New level", self.finding("outdated-po", self.FR)["message"])
+        self.assertTrue(self.has("obsolete-entries", self.FR))
+        self.assertFalse(self.has("outdated-po", self.DE))
+
+    def test_godot_project(self):
+        self.assertTrue(self.has("not-registered", self.DE))
+        self.assertFalse(self.has("not-registered", self.FR))
+        self.assertFalse(self.has("not-registered", self.UI))  # registered through ui.*.translation
+        self.assertIn("gone.po", self.finding("registered-file-missing", "godot_project/project.godot")["message"])
+
+    def test_code_scan(self):
+        unknown = [(f["file"], f["line"], f["key"]) for f in self.rep["findings"] if f["code"] == "unknown-key"]
+        self.assertEqual(unknown, [("godot_project/scripts/hud.gd", 8, "MISSING_KEY")])  # commented call ignored
+        unused = self.finding("unused-keys", self.UI)["message"]
+        self.assertIn("COINS", unused)
+        self.assertNotIn("MENU_TITLE", unused)  # used as Label text in menu.tscn
+        self.assertNotIn("QUIT", unused)        # tr(&"QUIT")
+        self.assertFalse(self.has("unused-keys", "unity/StringTable.csv"))  # outside --code
+
+    def test_explicit_non_table_and_cli(self):
+        rep = loc_check.check([self.LOC / "godot_project/locale/items.csv"])
+        self.assertEqual([f["code"] for f in rep["findings"]], ["not-a-table"])
+        self.assertEqual(loc_check.main([str(self.LOC), "--json"]), 1)
+        self.assertEqual(loc_check.main([str(FIX / "unity_project")]), 2)
+        self.assertEqual(loc_check.main([str(self.LOC / "nope")]), 2)
 
 
 class UnrealCheckTest(unittest.TestCase):

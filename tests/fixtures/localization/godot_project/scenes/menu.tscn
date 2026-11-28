@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[node name="Menu" type="Control"]
+
+[node name="Title" type="Label" parent="."]
+text = "MENU_TITLE"
