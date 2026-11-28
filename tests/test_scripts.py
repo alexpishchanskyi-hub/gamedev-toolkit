@@ -22,6 +22,7 @@ def load(rel: str, name: str):
 
 godot_lint = load("plugins/godot/skills/godot-project-lint/scripts/godot_lint.py", "godot_lint")
 unity_check = load("plugins/unity/skills/unity-project-hygiene/scripts/unity_meta_check.py", "unity_check")
+asmdef_graph = load("plugins/unity/skills/unity-asmdef-graph/scripts/asmdef_graph.py", "asmdef_graph")
 ue_check = load("plugins/unreal/skills/unreal-project-hygiene/scripts/ue_project_check.py", "ue_check")
 gen_repo = load("plugins/core/skills/game-repo-setup/scripts/gen_repo_files.py", "gen_repo")
 validator = load("tools/validate_skills.py", "validator")
@@ -103,6 +104,107 @@ class UnityCheckTest(unittest.TestCase):
 
     def test_not_unity(self):
         self.assertEqual(unity_check.main([str(FIX / "godot4_project")]), 2)
+
+
+class AsmdefGraphTest(unittest.TestCase):
+    PROJECT = FIX / "unity_asmdef_project"
+
+    @classmethod
+    def setUpClass(cls):
+        cls.rep = asmdef_graph.check(cls.PROJECT)
+        cls.found = codes(cls.rep)
+
+    def has(self, code, path, line=None):
+        return any(c == code and p == path and (line is None or l == line) for c, p, l in self.found)
+
+    def severity(self, code, path):
+        return next(f["severity"] for f in self.rep["findings"] if f["code"] == code and f["path"] == path)
+
+    def test_assembly_kinds_and_owners(self):
+        asm = {a["name"]: a for a in self.rep["assemblies"]}
+        self.assertEqual(asm["Game.Tools.Editor"]["kind"], "editor")
+        self.assertEqual(asm["Game.Tests"]["kind"], "test")
+        self.assertEqual(asm["Game.Mobile"]["kind"], "runtime")
+        self.assertEqual(asm["Game.Core"]["references"], [])
+        # Shared/ joins Game.Core through an .asmref with a GUID reference
+        self.assertGreaterEqual(asm["Game.Core"]["scripts"], 2)
+        self.assertEqual(asm["Assembly-CSharp-Editor"]["scripts"], 1)
+        self.assertEqual(asm["Assembly-CSharp-firstpass"]["scripts"], 1)
+        self.assertEqual(asm["Assembly-CSharp"]["scripts"], 2)  # Bootstrap.cs + Bad/Thing.cs (invalid asmdef)
+
+    def test_graph_problems(self):
+        self.assertTrue(self.has("cycle", "Assets/Game/AI/Game.AI.asmdef"))
+        self.assertEqual(self.rep["cycles"], [["Game.AI", "Game.Combat", "Game.AI"]])
+        self.assertTrue(self.has("editor-only-reference", "Assets/Game/Gameplay/Game.Gameplay.asmdef"))
+        self.assertTrue(self.has("editor-only-reference", "Assets/Game/Combat/Game.Combat.asmdef"))  # -> test assembly
+        self.assertTrue(self.has("platform-mismatch", "Assets/Game/Gameplay/Game.Gameplay.asmdef"))
+        self.assertTrue(self.has("references-predefined", "Assets/Game/UI/Game.UI.asmdef"))
+
+    def test_file_problems(self):
+        self.assertTrue(self.has("duplicate-name", "Assets/Game/Core/Game.Core.asmdef"))
+        self.assertTrue(self.has("multiple-asmdef", "Assets/Game/UI"))
+        self.assertTrue(self.has("invalid-asmdef", "Assets/Bad/Bad.asmdef"))
+        self.assertTrue(self.has("platform-conflict", "Assets/Game/UI/Game.UI.asmdef"))
+        self.assertTrue(self.has("precompiled-ignored", "Assets/Game/UI/Game.UI.asmdef"))
+        self.assertTrue(self.has("mixed-reference-form", "Assets/Game/Tools/Editor/Game.Tools.Editor.asmdef"))
+
+    def test_unresolved_is_warning_without_package_cache(self):
+        self.assertFalse(self.rep["package_cache"])
+        for path in ("Assets/Broken/Broken.asmref", "Assets/Game/Tools/Editor/Game.Tools.Editor.asmdef",
+                     "Assets/Game/Gameplay/Game.Gameplay.asmdef"):
+            self.assertEqual(self.severity("unresolved-reference", path), "warning")
+
+    def test_editor_code_in_player_builds(self):
+        self.assertTrue(self.has("editor-api-in-player-code", "Assets/Game/Gameplay/Player.cs", 3))  # || DEVELOPMENT_BUILD
+        self.assertTrue(self.has("editor-api-in-player-code", "Assets/Scripts/Bootstrap.cs", 7))
+        self.assertTrue(self.has("editor-folder-in-runtime-assembly", "Assets/Game/Gameplay/Editor"))
+        self.assertEqual(self.severity("editor-folder-in-runtime-assembly", "Assets/Game/Gameplay/Editor"), "error")
+        # files inside that Editor folder are reported once, through the folder
+        self.assertFalse(any(p.startswith("Assets/Game/Gameplay/Editor/") for _, p, _ in self.found))
+
+    def test_clean_files_have_no_findings(self):
+        clean = ("Assets/Game/Core/Health.cs", "Assets/Game/Core/Game.Core.asmdef", "Assets/Game/Shared",
+                 "Assets/Game/Tests", "Assets/Game/Mobile", "Assets/Game/Tools/Editor/LevelTool.cs",
+                 "Assets/Scripts/Editor", "Assets/Plugins")
+        bad = [(c, p) for c, p, _ in self.found if p.startswith(clean) and c != "duplicate-name"]
+        self.assertEqual(bad, [])
+
+    def test_guard_expressions(self):
+        imp = asmdef_graph.implies_editor
+        for expr in ("UNITY_EDITOR", " (UNITY_EDITOR) ", "UNITY_EDITOR && DEBUG", "DEBUG && (UNITY_EDITOR)",
+                     "UNITY_EDITOR_WIN", "(UNITY_EDITOR && A) || (UNITY_EDITOR && B)", "UNITY_EDITOR // comment"):
+            self.assertTrue(imp(expr), expr)
+        for expr in ("!UNITY_EDITOR", "UNITY_EDITOR || DEVELOPMENT_BUILD", "!(A || B)", "DEBUG",
+                     "(UNITY_EDITOR) || (A)", "UNITY_EDITORX", ""):
+            self.assertFalse(imp(expr), expr)
+        src = "#if !UNITY_EDITOR\nint a;\n#elif DEBUG\nUnityEditor.A();\n#else\nUnityEditor.B();\n#endif\nvar s = @\"x\"\"UnityEditor\";\n"
+        self.assertEqual(asmdef_graph.unguarded_editor_api(src), [4])
+
+    def test_package_cache_resolves_and_escalates(self):
+        tmp = Path(tempfile.mkdtemp())
+        try:
+            proj = tmp / "proj"
+            shutil.copytree(self.PROJECT, proj)
+            tmp_asm = proj / "Library/PackageCache/com.unity.textmeshpro@3.0.6/Scripts/Runtime/Unity.TextMeshPro.asmdef"
+            tmp_asm.parent.mkdir(parents=True)
+            tmp_asm.write_text('{"name": "Unity.TextMeshPro", "references": []}')
+            rep = asmdef_graph.check(proj)
+            self.assertTrue(rep["package_cache"])
+            self.assertEqual(rep["external"], ["Unity.TextMeshPro"])
+            unresolved = [f for f in rep["findings"] if f["code"] == "unresolved-reference"]
+            self.assertEqual(sorted(f["path"] for f in unresolved),
+                             ["Assets/Broken/Broken.asmref", "Assets/Game/Tools/Editor/Game.Tools.Editor.asmdef"])
+            self.assertTrue(all(f["severity"] == "error" for f in unresolved))
+        finally:
+            shutil.rmtree(tmp)
+
+    def test_cli(self):
+        self.assertEqual(asmdef_graph.main([str(self.PROJECT), "--json"]), 1)
+        self.assertEqual(asmdef_graph.main([str(FIX / "godot4_project")]), 2)
+        graph = asmdef_graph.render_graph(self.rep, "mermaid")
+        self.assertIn("n_Game_Gameplay --> n_Game_Tools_Editor", graph)
+        self.assertIn("class n_Game_AI cycle", graph)
+        self.assertIn("n_Game_AI -> n_Game_Combat;", asmdef_graph.render_graph(self.rep, "dot"))
 
 
 class UnrealCheckTest(unittest.TestCase):

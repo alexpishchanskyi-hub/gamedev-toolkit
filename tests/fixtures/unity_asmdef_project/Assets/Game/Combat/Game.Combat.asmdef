@@ -1,0 +1,17 @@
+{
+    "name": "Game.Combat",
+    "rootNamespace": "Game",
+    "references": [
+        "Game.AI",
+        "Game.Tests"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

@@ -1,0 +1,19 @@
+{
+    "name": "Game.Gameplay",
+    "rootNamespace": "Game",
+    "references": [
+        "Game.Core",
+        "Game.Tools.Editor",
+        "Game.Mobile",
+        "Unity.TextMeshPro"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
