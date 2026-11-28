@@ -1,0 +1,14 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Game\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+#. Key:	PickupMessage
+#: /Game/UI/WBP_HUD.WBP_HUD_C:WidgetTree.Pickup.Text
+msgctxt "HUD,PickupMessage"
+msgid "Picked up {Count} {Item}"
+msgstr "{Item} ramassé"
+
+msgctxt "HUD,Title"
+msgid "<Bold>Inventory</>"
+msgstr "<Bold>Inventaire</>"

@@ -1,0 +1,4 @@
+Key,Id,Shared Comments,English(en),English(en) Comments,French(fr),French(fr) Comments,Japanese(ja)
+menu.play,1,,Play,,Jouer,,プレイ
+menu.greeting,2,,"Hi {player}, you have {count:plural:one item|{} items}",,"Salut {player}, tu as {count:plural:un objet|{} objets}",,こんにちは{player}
+hud.hp,3,,<color=red>HP</color> {0},,<color=red>PV {0},,<color=red>HP</color> {0}

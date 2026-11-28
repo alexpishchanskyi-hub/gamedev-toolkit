@@ -4,7 +4,7 @@
 
 [![ci](https://github.com/flxnsee/gamedev-toolkit/actions/workflows/ci.yml/badge.svg)](https://github.com/flxnsee/gamedev-toolkit/actions/workflows/ci.yml)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![skills: 12](https://img.shields.io/badge/skills-12-8957e5.svg)](#skills)
+[![skills: 14](https://img.shields.io/badge/skills-14-8957e5.svg)](#skills)
 [![Agent Skills](https://img.shields.io/badge/Agent%20Skills-compatible-2ea44f.svg)](https://agentskills.io/specification)
 ![Godot 4](https://img.shields.io/badge/Godot-4-478cbf?logo=godotengine&logoColor=white)
 ![Unity](https://img.shields.io/badge/Unity-2021.3%2B-222c37?logo=unity&logoColor=white)
@@ -42,6 +42,7 @@ Then ask: *"check my Godot project before I export it"*. More options in [Instal
 | **core** | `game-repo-setup` | Engine-correct `.gitignore` + Git LFS `.gitattributes` (lockable `.uasset`/`.umap`), merge-safe | ✅ |
 | | `game-feel` | Coyote time, jump buffer, hit stop, trauma screen shake, frame-rate independent smoothing (GDScript, C#, UE notes) | |
 | | `game-perf-budget` | Frame budgets, CPU vs GPU bound, profiler workflow and fixes per engine | |
+| | `game-localization` | Translation checker for Godot CSV/PO, Unity String Table CSV and Unreal PO: placeholders, tags, coverage, plurals, unknown `tr()` keys | ✅ |
 | **blender** | `blender-scene-audit` | Game-readiness audit: n-gons, negative/unapplied scale, missing UVs, non-manifold, tri budgets, missing textures | ✅ |
 | | `blender-export-to-engine` | One command export with the right settings for Godot (.glb), Unity (.fbx, no -90° rotation), Unreal (.fbx) | ✅ |
 | **godot** | `godot4-gdscript` | Typed, idiomatic Godot 4 GDScript + full Godot 3 → 4 migration table | |
@@ -49,6 +50,7 @@ Then ask: *"check my Godot project before I export it"*. More options in [Instal
 | | `godot-headless-ci` | Headless import/test/export + GitHub Actions template that releases on tags | ✅ |
 | **unity** | `unity-project-hygiene` | Missing/orphan `.meta`, duplicate GUIDs, binary scenes, serialization mode, tracked `Library/` | ✅ |
 | | `unity-batchmode` | Headless tests and builds with a build script that sets a real exit code | ✅ |
+| | `unity-asmdef-graph` | Assembly graph (Mermaid/Graphviz) + checks: cycles, Editor-only references from player code, Editor folders in runtime asmdefs, unguarded `UnityEditor` | ✅ |
 | **unreal** | `unreal-cpp-gameplay` | UE5 C++ that compiles first time: GC rules, `TObjectPtr`, Enhanced Input, Build.cs modules, replication | |
 | | `unreal-project-hygiene` | `.uproject`/modules/targets check, `.generated.h` order, raw `UObject*` without `UPROPERTY`, LFS | ✅ |
 
@@ -84,6 +86,8 @@ into your agent's skills directory. For Claude Code without plugins that's
 python plugins/godot/skills/godot-project-lint/scripts/godot_lint.py path/to/project
 python plugins/unity/skills/unity-project-hygiene/scripts/unity_meta_check.py path/to/project
 python plugins/unreal/skills/unreal-project-hygiene/scripts/ue_project_check.py path/to/project
+python plugins/unity/skills/unity-asmdef-graph/scripts/asmdef_graph.py path/to/project --graph mermaid
+python plugins/core/skills/game-localization/scripts/loc_check.py path/to/locale --code path/to/project
 blender -b model.blend --python plugins/blender/skills/blender-scene-audit/scripts/scene_audit.py
 ```
 
@@ -95,6 +99,8 @@ blender -b model.blend --python plugins/blender/skills/blender-scene-audit/scrip
 - "Set up Git LFS for this Unreal project"
 - "The jump feels floaty, fix it"
 - "Why does my game drop to 40 FPS when enemies spawn?"
+- "The Unity build fails but it works in the editor"
+- "Check the French translation the translator sent back"
 
 ## Works with MCP servers
 
@@ -108,17 +114,18 @@ Every skill is checked in CI on Linux, Windows and macOS:
 
 - `tools/validate_skills.py` validates every `SKILL.md` against the Agent Skills spec
   (name, description, size, referenced files exist) and the plugin manifests.
-- `tests/` has fixture projects with planted bugs for Godot, Unity and Unreal. Each
-  checker must find every one and report nothing on the clean files.
+- `tests/` has fixture projects with planted bugs for Godot, Unity, Unreal and translation
+  files. Each checker must find every one and report nothing on the clean files.
 - The Blender audit and all four export presets run against a real Blender in CI.
 
 ## Roadmap
 
 - [ ] `godot-scene-builder`: create scenes and node trees from a spec through Godot's headless API
-- [ ] `unity-addressables-audit`, `unity-asmdef-graph`
+- [x] `unity-asmdef-graph` (0.2.0)
+- [ ] `unity-addressables-audit`
 - [ ] `unreal-blueprint-audit` via editor Python
 - [ ] `blender-lod-generator`, `blender-collision-from-mesh`, texture baking presets
-- [ ] `game-localization` (CSV/PO pipelines for Godot, Unity Localization, UE String Tables)
+- [x] `game-localization`: CSV/PO checks for Godot, Unity Localization and Unreal (0.2.0)
 - [ ] `game-save-system`, `game-input-remapping`, `steam-release-checklist`
 - [ ] Bevy, Defold, Roblox (Luau), Phaser, MonoGame plugins
 - [ ] Evals: with-skill vs without-skill benchmark on real tasks

@@ -1,0 +1,24 @@
+msgid ""
+msgstr ""
+"Language: fr\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+
+msgid "Start game"
+msgstr "Démarrer la partie"
+
+msgctxt "Main Menu"
+msgid "Shop"
+msgstr "Boutique"
+
+msgid "You have %d coin"
+msgid_plural "You have %d coins"
+msgstr[0] "Vous avez %d pièce"
+msgstr[1] "Vous avez %d pièces"
+
+#, fuzzy
+msgid "Welcome back, {player}"
+msgstr "Bon retour, {joueur}"
+
+msgid "Old string"
+msgstr "Vieille chaîne"

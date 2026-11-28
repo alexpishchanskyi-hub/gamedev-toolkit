@@ -1,0 +1,22 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+
+#: scripts/hud.gd
+msgid "Start game"
+msgstr ""
+
+msgctxt "Main Menu"
+msgid "Shop"
+msgstr ""
+
+msgid "You have %d coin"
+msgid_plural "You have %d coins"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Welcome back, {player}"
+msgstr ""
+
+msgid "New level"
+msgstr ""

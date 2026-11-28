@@ -1,7 +1,7 @@
 {
   "name": "unity",
-  "version": "0.1.0",
-  "description": "Unity skills: .meta/GUID hygiene checker and batchmode tests and builds.",
+  "version": "0.2.0",
+  "description": "Unity skills: .meta/GUID hygiene, assembly definition graph and checks, batchmode tests and builds.",
   "author": {
     "name": "flxnsee",
     "url": "https://github.com/flxnsee"
@@ -12,7 +12,8 @@
     "agent-skills",
     "unity",
     "csharp",
-    "ci"
+    "ci",
+    "asmdef"
   ],
   "homepage": "https://github.com/flxnsee/gamedev-toolkit",
   "repository": "https://github.com/flxnsee/gamedev-toolkit"

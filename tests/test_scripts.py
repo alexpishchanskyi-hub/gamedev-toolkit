@@ -22,6 +22,8 @@ def load(rel: str, name: str):
 
 godot_lint = load("plugins/godot/skills/godot-project-lint/scripts/godot_lint.py", "godot_lint")
 unity_check = load("plugins/unity/skills/unity-project-hygiene/scripts/unity_meta_check.py", "unity_check")
+asmdef_graph = load("plugins/unity/skills/unity-asmdef-graph/scripts/asmdef_graph.py", "asmdef_graph")
+loc_check = load("plugins/core/skills/game-localization/scripts/loc_check.py", "loc_check")
 ue_check = load("plugins/unreal/skills/unreal-project-hygiene/scripts/ue_project_check.py", "ue_check")
 gen_repo = load("plugins/core/skills/game-repo-setup/scripts/gen_repo_files.py", "gen_repo")
 validator = load("tools/validate_skills.py", "validator")
@@ -103,6 +105,207 @@ class UnityCheckTest(unittest.TestCase):
 
     def test_not_unity(self):
         self.assertEqual(unity_check.main([str(FIX / "godot4_project")]), 2)
+
+
+class AsmdefGraphTest(unittest.TestCase):
+    PROJECT = FIX / "unity_asmdef_project"
+
+    @classmethod
+    def setUpClass(cls):
+        cls.rep = asmdef_graph.check(cls.PROJECT)
+        cls.found = codes(cls.rep)
+
+    def has(self, code, path, line=None):
+        return any(c == code and p == path and (line is None or l == line) for c, p, l in self.found)
+
+    def severity(self, code, path):
+        return next(f["severity"] for f in self.rep["findings"] if f["code"] == code and f["path"] == path)
+
+    def test_assembly_kinds_and_owners(self):
+        asm = {a["name"]: a for a in self.rep["assemblies"]}
+        self.assertEqual(asm["Game.Tools.Editor"]["kind"], "editor")
+        self.assertEqual(asm["Game.Tests"]["kind"], "test")
+        self.assertEqual(asm["Game.Mobile"]["kind"], "runtime")
+        self.assertEqual(asm["Game.Core"]["references"], [])
+        # Shared/ joins Game.Core through an .asmref with a GUID reference
+        self.assertGreaterEqual(asm["Game.Core"]["scripts"], 2)
+        self.assertEqual(asm["Assembly-CSharp-Editor"]["scripts"], 1)
+        self.assertEqual(asm["Assembly-CSharp-firstpass"]["scripts"], 1)
+        self.assertEqual(asm["Assembly-CSharp"]["scripts"], 2)  # Bootstrap.cs + Bad/Thing.cs (invalid asmdef)
+
+    def test_graph_problems(self):
+        self.assertTrue(self.has("cycle", "Assets/Game/AI/Game.AI.asmdef"))
+        self.assertEqual(self.rep["cycles"], [["Game.AI", "Game.Combat", "Game.AI"]])
+        self.assertTrue(self.has("editor-only-reference", "Assets/Game/Gameplay/Game.Gameplay.asmdef"))
+        self.assertTrue(self.has("editor-only-reference", "Assets/Game/Combat/Game.Combat.asmdef"))  # -> test assembly
+        self.assertTrue(self.has("platform-mismatch", "Assets/Game/Gameplay/Game.Gameplay.asmdef"))
+        self.assertTrue(self.has("references-predefined", "Assets/Game/UI/Game.UI.asmdef"))
+
+    def test_file_problems(self):
+        self.assertTrue(self.has("duplicate-name", "Assets/Game/Core/Game.Core.asmdef"))
+        self.assertTrue(self.has("multiple-asmdef", "Assets/Game/UI"))
+        self.assertTrue(self.has("invalid-asmdef", "Assets/Bad/Bad.asmdef"))
+        self.assertTrue(self.has("platform-conflict", "Assets/Game/UI/Game.UI.asmdef"))
+        self.assertTrue(self.has("precompiled-ignored", "Assets/Game/UI/Game.UI.asmdef"))
+        self.assertTrue(self.has("mixed-reference-form", "Assets/Game/Tools/Editor/Game.Tools.Editor.asmdef"))
+
+    def test_unresolved_is_warning_without_package_cache(self):
+        self.assertFalse(self.rep["package_cache"])
+        for path in ("Assets/Broken/Broken.asmref", "Assets/Game/Tools/Editor/Game.Tools.Editor.asmdef",
+                     "Assets/Game/Gameplay/Game.Gameplay.asmdef"):
+            self.assertEqual(self.severity("unresolved-reference", path), "warning")
+
+    def test_editor_code_in_player_builds(self):
+        self.assertTrue(self.has("editor-api-in-player-code", "Assets/Game/Gameplay/Player.cs", 3))  # || DEVELOPMENT_BUILD
+        self.assertTrue(self.has("editor-api-in-player-code", "Assets/Scripts/Bootstrap.cs", 7))
+        self.assertTrue(self.has("editor-folder-in-runtime-assembly", "Assets/Game/Gameplay/Editor"))
+        self.assertEqual(self.severity("editor-folder-in-runtime-assembly", "Assets/Game/Gameplay/Editor"), "error")
+        # files inside that Editor folder are reported once, through the folder
+        self.assertFalse(any(p.startswith("Assets/Game/Gameplay/Editor/") for _, p, _ in self.found))
+
+    def test_clean_files_have_no_findings(self):
+        clean = ("Assets/Game/Core/Health.cs", "Assets/Game/Core/Game.Core.asmdef", "Assets/Game/Shared",
+                 "Assets/Game/Tests", "Assets/Game/Mobile", "Assets/Game/Tools/Editor/LevelTool.cs",
+                 "Assets/Scripts/Editor", "Assets/Plugins")
+        bad = [(c, p) for c, p, _ in self.found if p.startswith(clean) and c != "duplicate-name"]
+        self.assertEqual(bad, [])
+
+    def test_guard_expressions(self):
+        imp = asmdef_graph.implies_editor
+        for expr in ("UNITY_EDITOR", " (UNITY_EDITOR) ", "UNITY_EDITOR && DEBUG", "DEBUG && (UNITY_EDITOR)",
+                     "UNITY_EDITOR_WIN", "(UNITY_EDITOR && A) || (UNITY_EDITOR && B)", "UNITY_EDITOR // comment"):
+            self.assertTrue(imp(expr), expr)
+        for expr in ("!UNITY_EDITOR", "UNITY_EDITOR || DEVELOPMENT_BUILD", "!(A || B)", "DEBUG",
+                     "(UNITY_EDITOR) || (A)", "UNITY_EDITORX", ""):
+            self.assertFalse(imp(expr), expr)
+        src = "#if !UNITY_EDITOR\nint a;\n#elif DEBUG\nUnityEditor.A();\n#else\nUnityEditor.B();\n#endif\nvar s = @\"x\"\"UnityEditor\";\n"
+        self.assertEqual(asmdef_graph.unguarded_editor_api(src), [4])
+
+    def test_package_cache_resolves_and_escalates(self):
+        tmp = Path(tempfile.mkdtemp())
+        try:
+            proj = tmp / "proj"
+            shutil.copytree(self.PROJECT, proj)
+            tmp_asm = proj / "Library/PackageCache/com.unity.textmeshpro@3.0.6/Scripts/Runtime/Unity.TextMeshPro.asmdef"
+            tmp_asm.parent.mkdir(parents=True)
+            tmp_asm.write_text('{"name": "Unity.TextMeshPro", "references": []}')
+            rep = asmdef_graph.check(proj)
+            self.assertTrue(rep["package_cache"])
+            self.assertEqual(rep["external"], ["Unity.TextMeshPro"])
+            unresolved = [f for f in rep["findings"] if f["code"] == "unresolved-reference"]
+            self.assertEqual(sorted(f["path"] for f in unresolved),
+                             ["Assets/Broken/Broken.asmref", "Assets/Game/Tools/Editor/Game.Tools.Editor.asmdef"])
+            self.assertTrue(all(f["severity"] == "error" for f in unresolved))
+        finally:
+            shutil.rmtree(tmp)
+
+    def test_cli(self):
+        self.assertEqual(asmdef_graph.main([str(self.PROJECT), "--json"]), 1)
+        self.assertEqual(asmdef_graph.main([str(FIX / "godot4_project")]), 2)
+        graph = asmdef_graph.render_graph(self.rep, "mermaid")
+        self.assertIn("n_Game_Gameplay --> n_Game_Tools_Editor", graph)
+        self.assertIn("class n_Game_AI cycle", graph)
+        self.assertIn("n_Game_AI -> n_Game_Combat;", asmdef_graph.render_graph(self.rep, "dot"))
+
+
+class LocCheckTest(unittest.TestCase):
+    LOC = FIX / "localization"
+    UI = "godot_project/locale/ui.csv"
+    DE = "godot_project/locale/de.po"
+    FR = "godot_project/locale/fr.po"
+
+    @classmethod
+    def setUpClass(cls):
+        cls.rep = loc_check.check([cls.LOC], code=cls.LOC / "godot_project")
+        cls.found = [(f["code"], f["file"], f["line"], f["locale"]) for f in cls.rep["findings"]]
+
+    def has(self, code, file, line=None, locale=None):
+        return any(c == code and f == file and (line is None or l == line) and (locale is None or lo == locale)
+                   for c, f, l, lo in self.found)
+
+    def finding(self, code, file):
+        return next(f for f in self.rep["findings"] if f["code"] == code and f["file"] == file)
+
+    def test_tables_detected(self):
+        fmts = {t["file"]: t["format"] for t in self.rep["tables"]}
+        self.assertEqual(fmts, {
+            self.UI: "godot-csv", self.DE: "po", self.FR: "po", "godot_project/locale/messages.pot": "pot",
+            "unity/StringTable.csv": "unity-csv", "unreal/Content/Localization/Game/fr/Game.po": "po"})
+        # data tables are skipped: items.csv is imported with "keep", data.csv has one language-like column
+        self.assertFalse(any("items.csv" in f or "data.csv" in f for _, f, _, _ in self.found))
+        unreal = next(t for t in self.rep["tables"] if t["file"].startswith("unreal/"))
+        self.assertEqual(list(unreal["locales"]), ["fr"])  # locale from the folder name, no Language header
+
+    def test_csv_structure(self):
+        self.assertTrue(self.has("bad-locale", self.UI, 1))
+        self.assertTrue(self.has("duplicate-key", self.UI, 9))
+        self.assertTrue(self.has("empty-key", self.UI, 10))
+        self.assertTrue(self.has("malformed-row", self.UI, 11))
+        self.assertTrue(self.has("key-whitespace", self.UI, 12))
+        self.assertTrue(self.has("not-utf8", "generic/excel_ansi.csv"))
+
+    def test_placeholders(self):
+        self.assertTrue(self.has("placeholder-mismatch", self.UI, 2, "de"))   # {nom} instead of {name}
+        self.assertTrue(self.has("placeholder-mismatch", self.UI, 3, "de"))   # %s instead of %d
+        self.assertTrue(self.has("placeholder-mismatch", self.UI, 4, "fr"))   # %s %d reordered
+        self.assertTrue(self.has("placeholder-mismatch", "unity/StringTable.csv", 3, "ja"))  # smart string lost {count}
+        self.assertTrue(self.has("placeholder-mismatch", "unreal/Content/Localization/Game/fr/Game.po", 8, "fr"))
+        self.assertTrue(self.has("placeholder-mismatch", self.DE, 13, "de"))  # %s in an extra plural form
+        # correct translations, French spacing and Unity smart-string plurals are fine
+        self.assertFalse(self.has("placeholder-mismatch", self.UI, 2, "fr"))
+        self.assertFalse(self.has("placeholder-mismatch", "unity/StringTable.csv", 3, "fr"))
+        self.assertFalse(self.has("placeholder-mismatch", self.FR))           # fuzzy entries are not checked
+
+    def test_text_warnings(self):
+        self.assertTrue(self.has("tag-mismatch", self.UI, 5, "de"))
+        self.assertTrue(self.has("tag-mismatch", "unity/StringTable.csv", 4, "fr"))
+        self.assertFalse(self.has("tag-mismatch", "unreal/Content/Localization/Game/fr/Game.po"))  # <Bold>..</> intact
+        self.assertTrue(self.has("whitespace-mismatch", self.UI, 7, "de"))
+        self.assertFalse(self.has("whitespace-mismatch", self.UI, 7, "fr"))
+        self.assertTrue(self.has("newline-mismatch", self.UI, 13, "de"))
+        self.assertTrue(self.has("same-as-source", self.UI, 8, "fr"))
+        self.assertFalse(self.has("same-as-source", "unity/StringTable.csv"))  # 'HP' + tags is too short to flag
+
+    def test_coverage(self):
+        self.assertTrue(self.has("missing-translation", self.UI, 8, "de"))
+        self.assertTrue(self.has("missing-translation", self.DE, 9, "de"))
+        self.assertTrue(self.has("fuzzy", self.FR, 20, "fr"))
+        ui = next(t for t in self.rep["tables"] if t["file"] == self.UI)
+        self.assertEqual(ui["locales"]["de"], {"translated": 8, "total": 9})
+        self.assertEqual(self.finding("missing-translation", self.UI)["severity"], "warning")
+        strict = loc_check.check([self.LOC], strict=True)
+        self.assertTrue(all(f["severity"] == "error" for f in strict["findings"]
+                            if f["code"] in ("missing-translation", "fuzzy", "outdated-po")))
+
+    def test_po_rules(self):
+        self.assertTrue(self.has("plural-count", self.DE, 13, "de"))
+        self.assertTrue(self.has("duplicate-key", self.DE, 26))
+        self.assertTrue(self.has("po-syntax", self.DE, 28))
+        self.assertIn("New level", self.finding("outdated-po", self.FR)["message"])
+        self.assertTrue(self.has("obsolete-entries", self.FR))
+        self.assertFalse(self.has("outdated-po", self.DE))
+
+    def test_godot_project(self):
+        self.assertTrue(self.has("not-registered", self.DE))
+        self.assertFalse(self.has("not-registered", self.FR))
+        self.assertFalse(self.has("not-registered", self.UI))  # registered through ui.*.translation
+        self.assertIn("gone.po", self.finding("registered-file-missing", "godot_project/project.godot")["message"])
+
+    def test_code_scan(self):
+        unknown = [(f["file"], f["line"], f["key"]) for f in self.rep["findings"] if f["code"] == "unknown-key"]
+        self.assertEqual(unknown, [("godot_project/scripts/hud.gd", 8, "MISSING_KEY")])  # commented call ignored
+        unused = self.finding("unused-keys", self.UI)["message"]
+        self.assertIn("COINS", unused)
+        self.assertNotIn("MENU_TITLE", unused)  # used as Label text in menu.tscn
+        self.assertNotIn("QUIT", unused)        # tr(&"QUIT")
+        self.assertFalse(self.has("unused-keys", "unity/StringTable.csv"))  # outside --code
+
+    def test_explicit_non_table_and_cli(self):
+        rep = loc_check.check([self.LOC / "godot_project/locale/items.csv"])
+        self.assertEqual([f["code"] for f in rep["findings"]], ["not-a-table"])
+        self.assertEqual(loc_check.main([str(self.LOC), "--json"]), 1)
+        self.assertEqual(loc_check.main([str(FIX / "unity_project")]), 2)
+        self.assertEqual(loc_check.main([str(self.LOC / "nope")]), 2)
 
 
 class UnrealCheckTest(unittest.TestCase):

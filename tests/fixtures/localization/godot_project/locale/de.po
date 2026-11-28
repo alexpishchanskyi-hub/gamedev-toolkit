@@ -1,0 +1,28 @@
+msgid ""
+msgstr ""
+"Language: de\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Start game"
+msgstr "Spiel starten"
+
+msgctxt "Main Menu"
+msgid "Shop"
+msgstr ""
+
+msgid "You have %d coin"
+msgid_plural "You have %d coins"
+msgstr[0] "Du hast %d Münze"
+msgstr[1] "Du hast %d Münzen"
+msgstr[2] "Du hast %s Münzen"
+
+msgid "Welcome back, {player}"
+msgstr "Willkommen zurück, "
+"{player}"
+
+msgid "New level"
+msgstr "Neues Level"
+
+msgid "Start game"
+msgstr "Spiel beginnen"
+"broken
