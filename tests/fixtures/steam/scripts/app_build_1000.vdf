@@ -1,0 +1,21 @@
+"AppBuild"
+{
+	"AppID" "1000"
+	"Desc" "v1.0.0 release candidate"
+	"ContentRoot" "..\content\"
+	"BuildOutput" "..\output\"
+	"SetLive" "default"
+	"Depots"
+	{
+		"1001" "depot_build_1001.vdf"
+		"1002"
+		{
+			"FileMapping"
+			{
+				"LocalPath" "linux\*"
+				"DepotPath" "."
+			}
+		}
+		"1003" "depot_build_1003.vdf"
+	}
+}

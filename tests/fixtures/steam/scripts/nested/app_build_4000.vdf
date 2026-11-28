@@ -1,0 +1,15 @@
+"AppBuild"
+{
+	"AppID" "40x0"
+	"ContentRoot" "..\..\content_clean\"
+	"BuildOutput" "..\..\content_clean\output\"
+	"Preview" "1"
+	"Depots"
+	{
+		"4001"
+		{
+			"FileMapping" { "LocalPath" "*" "DepotPath" "." "recursive" "1" }
+			"FileExclusion" "*.pdb"
+		}
+	}
+}
