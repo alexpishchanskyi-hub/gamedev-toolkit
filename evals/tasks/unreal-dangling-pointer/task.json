@@ -1,0 +1,16 @@
+{
+  "id": "unreal-dangling-pointer",
+  "title": "Fix an Unreal pointer the garbage collector frees",
+  "plugins": ["unreal"],
+  "prompt": "Our enemies sometimes crash the game a while after their target dies: Target seems to point at freed memory. Fix it in Source/MyGame/Public/EnemyBase.h.",
+  "checks": [
+    {"name": "no raw UObject pointer members", "type": "no_findings", "tool": "unreal",
+     "codes": ["raw-uobject-member"], "file": "Source/MyGame/Public/EnemyBase.h"},
+    {"name": "generated header stays valid", "type": "no_findings", "tool": "unreal",
+     "codes": ["generated-include-order", "missing-generated-body"], "file": "Source/MyGame/Public/EnemyBase.h"},
+    {"name": "Target is a UPROPERTY", "type": "contains", "file": "Source/MyGame/Public/EnemyBase.h",
+     "patterns": ["UPROPERTY\\([^)]*\\)\\s*(?:TObjectPtr<\\s*AActor\\s*>|TWeakObjectPtr<\\s*AActor\\s*>|AActor\\s*\\*)\\s*Target\\b"]},
+    {"name": "the .cpp is untouched or still compiles against Target", "type": "contains",
+     "file": "Source/MyGame/Private/EnemyBase.cpp", "patterns": ["Target"]}
+  ]
+}
