@@ -18,7 +18,12 @@ All notable changes to this project are documented here. Versions follow
   names, player assemblies that reference Editor-only/test assemblies or assemblies built
   for fewer platforms, Editor folders inside runtime asmdef folders, and `UnityEditor` code
   outside `#if UNITY_EDITOR`.
-- Fixtures and tests for both checkers.
+- **core**: `steam-release-checklist` with `steam_check.py`. Checks SteamPipe
+  app_build/depot_build scripts and the files each depot ships: `steam_appid.txt`, debug
+  symbols, Unity `_DoNotShip` folders, files no depot uploads, `SetLive "default"`. Also
+  checks store and library art against Steam's 2024 sizes. The skill covers the release
+  timeline and SteamCMD uploads.
+- Fixtures and tests for all three checkers.
 
 ## [0.1.0] - 2026-11-05
 

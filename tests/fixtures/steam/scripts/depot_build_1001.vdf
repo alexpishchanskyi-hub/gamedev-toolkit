@@ -1,0 +1,19 @@
+"DepotBuildConfig"
+{
+	// Windows depot
+	"DepotID" "1001"
+	"FileMapping"
+	{
+		"LocalPath" "windows\*"
+		"DepotPath" "."
+		"Recursive" "1"
+	}
+	"FileMapping"
+	{
+		"LocalPath" "redist\*"
+		"DepotPath" "redist"
+		"Recursive" "1"
+	}
+	"FileExclusion" "*.pdb"
+	"InstallScript" "windows\installscript.vdf"
+}

@@ -1,0 +1,7 @@
+"AppBuild"
+{
+	"AppID" "9"
+	"Depots"
+	{
+		"10" "depot_build_10.vdf"
+	}

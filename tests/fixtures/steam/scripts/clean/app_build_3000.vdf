@@ -1,0 +1,21 @@
+"AppBuild"
+{
+	"AppID" "3000"
+	"Desc" "clean build"
+	"ContentRoot" "..\..\content_clean\"
+	"BuildOutput" "..\..\output\"
+	"SetLive" "beta"
+	"Depots"
+	{
+		"3001"
+		{
+			"FileMapping"
+			{
+				"LocalPath" "*"
+				"DepotPath" "."
+				"recursive" "1"
+			}
+			"FileExclusion" "*.pdb"
+		}
+	}
+}

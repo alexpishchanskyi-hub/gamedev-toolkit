@@ -4,7 +4,7 @@
 
 [![ci](https://github.com/flxnsee/gamedev-toolkit/actions/workflows/ci.yml/badge.svg)](https://github.com/flxnsee/gamedev-toolkit/actions/workflows/ci.yml)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![skills: 14](https://img.shields.io/badge/skills-14-8957e5.svg)](#skills)
+[![skills: 15](https://img.shields.io/badge/skills-15-8957e5.svg)](#skills)
 [![Agent Skills](https://img.shields.io/badge/Agent%20Skills-compatible-2ea44f.svg)](https://agentskills.io/specification)
 ![Godot 4](https://img.shields.io/badge/Godot-4-478cbf?logo=godotengine&logoColor=white)
 ![Unity](https://img.shields.io/badge/Unity-2021.3%2B-222c37?logo=unity&logoColor=white)
@@ -42,6 +42,7 @@ Then ask: *"check my Godot project before I export it"*. More options in [Instal
 | **core** | `game-repo-setup` | Engine-correct `.gitignore` + Git LFS `.gitattributes` (lockable `.uasset`/`.umap`), merge-safe | ✅ |
 | | `game-feel` | Coyote time, jump buffer, hit stop, trauma screen shake, frame-rate independent smoothing (GDScript, C#, UE notes) | |
 | | `game-perf-budget` | Frame budgets, CPU vs GPU bound, profiler workflow and fixes per engine | |
+| | `steam-release-checklist` | SteamPipe build-script and depot check (`steam_appid.txt`, debug symbols, unmapped files), store art sizes, release timeline | ✅ |
 | | `game-localization` | Translation checker for Godot CSV/PO, Unity String Table CSV and Unreal PO: placeholders, tags, coverage, plurals, unknown `tr()` keys | ✅ |
 | **blender** | `blender-scene-audit` | Game-readiness audit: n-gons, negative/unapplied scale, missing UVs, non-manifold, tri budgets, missing textures | ✅ |
 | | `blender-export-to-engine` | One command export with the right settings for Godot (.glb), Unity (.fbx, no -90° rotation), Unreal (.fbx) | ✅ |
@@ -88,6 +89,7 @@ python plugins/unity/skills/unity-project-hygiene/scripts/unity_meta_check.py pa
 python plugins/unreal/skills/unreal-project-hygiene/scripts/ue_project_check.py path/to/project
 python plugins/unity/skills/unity-asmdef-graph/scripts/asmdef_graph.py path/to/project --graph mermaid
 python plugins/core/skills/game-localization/scripts/loc_check.py path/to/locale --code path/to/project
+python plugins/core/skills/steam-release-checklist/scripts/steam_check.py path/to/steam/scripts --assets path/to/steam-art
 blender -b model.blend --python plugins/blender/skills/blender-scene-audit/scripts/scene_audit.py
 ```
 
@@ -101,6 +103,7 @@ blender -b model.blend --python plugins/blender/skills/blender-scene-audit/scrip
 - "Why does my game drop to 40 FPS when enemies spawn?"
 - "The Unity build fails but it works in the editor"
 - "Check the French translation the translator sent back"
+- "What's left before we can launch on Steam?"
 
 ## Works with MCP servers
 
@@ -126,7 +129,8 @@ Every skill is checked in CI on Linux, Windows and macOS:
 - [ ] `unreal-blueprint-audit` via editor Python
 - [ ] `blender-lod-generator`, `blender-collision-from-mesh`, texture baking presets
 - [x] `game-localization`: CSV/PO checks for Godot, Unity Localization and Unreal (0.2.0)
-- [ ] `game-save-system`, `game-input-remapping`, `steam-release-checklist`
+- [x] `steam-release-checklist` (0.2.0)
+- [ ] `game-save-system`, `game-input-remapping`
 - [ ] Bevy, Defold, Roblox (Luau), Phaser, MonoGame plugins
 - [ ] Evals: with-skill vs without-skill benchmark on real tasks
 

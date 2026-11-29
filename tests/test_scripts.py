@@ -3,9 +3,11 @@ from __future__ import annotations
 
 import importlib.util
 import shutil
+import struct
 import sys
 import tempfile
 import unittest
+import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -24,6 +26,7 @@ godot_lint = load("plugins/godot/skills/godot-project-lint/scripts/godot_lint.py
 unity_check = load("plugins/unity/skills/unity-project-hygiene/scripts/unity_meta_check.py", "unity_check")
 asmdef_graph = load("plugins/unity/skills/unity-asmdef-graph/scripts/asmdef_graph.py", "asmdef_graph")
 loc_check = load("plugins/core/skills/game-localization/scripts/loc_check.py", "loc_check")
+steam_check = load("plugins/core/skills/steam-release-checklist/scripts/steam_check.py", "steam_check")
 ue_check = load("plugins/unreal/skills/unreal-project-hygiene/scripts/ue_project_check.py", "ue_check")
 gen_repo = load("plugins/core/skills/game-repo-setup/scripts/gen_repo_files.py", "gen_repo")
 validator = load("tools/validate_skills.py", "validator")
@@ -306,6 +309,129 @@ class LocCheckTest(unittest.TestCase):
         self.assertEqual(loc_check.main([str(self.LOC), "--json"]), 1)
         self.assertEqual(loc_check.main([str(FIX / "unity_project")]), 2)
         self.assertEqual(loc_check.main([str(self.LOC / "nope")]), 2)
+
+
+def fake_png(path: Path, w: int, h: int, ctype: int = 6, trns: bool = False) -> None:
+    """A PNG header with only IHDR (and optional tRNS): enough for the dimension reader."""
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+    body = chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, ctype, 0, 0, 0))
+    if trns:
+        body += chunk(b"tRNS", b"\x00\x00\x00\x00\x00\x00")
+    path.write_bytes(b"\x89PNG\r\n\x1a\n" + body + chunk(b"IEND", b""))
+
+
+def fake_jpg(path: Path, w: int, h: int) -> None:
+    app0 = b"\xff\xe0" + struct.pack(">H", 16) + b"JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00"
+    sof = b"\xff\xc0" + struct.pack(">HBHHB", 17, 8, h, w, 3) + b"\x01\x22\x00\x02\x11\x01\x03\x11\x01"
+    path.write_bytes(b"\xff\xd8" + app0 + sof + b"\xff\xd9")
+
+
+def fake_ico(path: Path, sizes) -> None:
+    entries = b"".join(struct.pack("<BBBBHHII", w % 256, h % 256, 0, 0, 1, 32, 0, 0) for w, h in sizes)
+    path.write_bytes(struct.pack("<HHH", 0, 1, len(sizes)) + entries)
+
+
+class SteamCheckTest(unittest.TestCase):
+    STEAM = FIX / "steam"
+
+    @classmethod
+    def setUpClass(cls):
+        cls.rep = steam_check.check([cls.STEAM / "scripts"])
+        cls.found = codes(cls.rep)
+
+    def has(self, code, path=None, line=None, rep=None):
+        found = codes(rep) if rep else self.found
+        return any(c == code and (path is None or p == path) and (line is None or l == line) for c, p, l in found)
+
+    def test_app_script(self):
+        self.assertEqual([a["app_id"] for a in self.rep["apps"]], ["1000"])  # folder scan is not recursive
+        self.assertTrue(self.has("setlive-default", "app_build_1000.vdf", 7))
+        self.assertTrue(self.has("depot-script-missing", "app_build_1000.vdf", 19))
+        self.assertTrue(self.has("mapping-matches-nothing", "depot_build_1001.vdf", 11))
+        self.assertTrue(self.has("installscript-missing", "depot_build_1001.vdf", 18))
+        self.assertEqual({d["id"]: d["files"] for d in self.rep["depots"]}, {"1001": 5, "1002": 2})
+
+    def test_shipped_files(self):
+        self.assertTrue(self.has("ships-steam-appid", "depot_build_1001.vdf"))
+        self.assertTrue(self.has("ships-do-not-ship-folder", "depot_build_1001.vdf"))
+        self.assertTrue(self.has("ships-junk", "depot_build_1001.vdf"))
+        debug = next(f for f in self.rep["findings"] if f["code"] == "ships-debug-symbols")
+        self.assertEqual(debug["depot"], "1002")       # MyGame.debug; MyGame.pdb is excluded in 1001
+        self.assertIn("MyGame.debug", debug["message"])
+        self.assertFalse(self.has("no-executable"))     # MyGame.exe and an ELF binary without extension
+
+    def test_unmapped_files_respect_recursive_and_exclusions(self):
+        unmapped = next(f for f in self.rep["findings"] if f["code"] == "unmapped-files")["message"]
+        self.assertIn("linux/", unmapped)   # linux/data/game.pck: depot 1002 has no Recursive
+        self.assertIn("stray/", unmapped)
+        self.assertNotIn("windows/", unmapped)  # MyGame.pdb was excluded on purpose, not forgotten
+
+    def test_clean_app(self):
+        rep = steam_check.check([self.STEAM / "scripts/clean"])
+        self.assertEqual(rep["findings"], [])
+        self.assertEqual(rep["depots"][0]["files"], 2)  # Game.exe + data/a.pak, Game.pdb excluded
+        self.assertEqual(steam_check.main([str(self.STEAM / "scripts/clean")]), 0)
+
+    def test_broken_and_odd_scripts(self):
+        rep = steam_check.check([self.STEAM / "scripts/broken", self.STEAM / "scripts/nested"])
+        self.assertTrue(self.has("vdf-syntax", "broken/app_build_9.vdf", rep=rep))
+        self.assertTrue(self.has("bad-appid", "nested/app_build_4000.vdf", 3, rep=rep))
+        self.assertTrue(self.has("output-inside-content", "nested/app_build_4000.vdf", 5, rep=rep))
+        self.assertTrue(self.has("preview-build", "nested/app_build_4000.vdf", 6, rep=rep))
+
+    def test_vdf_parser(self):
+        tree = steam_check.vdf_parse('"A" { "Path" "..\\\\x\\\\" // c\n  Key [$WIN32] { "n" "1" } "Key" "2" }')
+        a = steam_check.kv_get(tree, "a")
+        self.assertEqual(steam_check.kv_get(a, "path"), "..\\\\x\\\\")  # no escapes: trailing \\ stays
+        self.assertEqual([v for v, _ in steam_check.kv_all(a, "KEY")], [[("n", "1", 2)], "2"])
+        for bad in ('"A" {', '"A" }', '"A" { "k" }', '"A" "unterminated'):
+            with self.assertRaises(steam_check.VdfError):
+                steam_check.vdf_parse(bad)
+
+    def test_build_folder(self):
+        rep = steam_check.check([], builds=[self.STEAM / "content/windows"])
+        got = {c for c, _, _ in codes(rep)}
+        self.assertEqual(got, {"ships-steam-appid", "ships-do-not-ship-folder", "ships-debug-symbols", "ships-junk"})
+
+    def test_artwork(self):
+        tmp = Path(tempfile.mkdtemp())
+        try:
+            for name, w, h in [("header", 920, 430), ("small", 462, 174), ("capsule_old", 374, 448),
+                               ("library_capsule", 600, 900), ("shot1", 1920, 1080), ("shot2", 1920, 1080),
+                               ("shot3", 3840, 2160), ("shot_small", 1280, 720), ("header_2x", 1840, 860),
+                               ("app_icon", 184, 184), ("random", 100, 37)]:
+                fake_png(tmp / f"{name}.png", w, h)
+            fake_png(tmp / "logo.png", 1280, 400, ctype=2)              # RGB, no alpha
+            fake_png(tmp / "logo_white.png", 1280, 720, ctype=2, trns=True)
+            fake_jpg(tmp / "main.jpg", 1232, 706)
+            fake_jpg(tmp / "hero.jpg", 3840, 1240)
+            fake_jpg(tmp / "shot4.jpg", 2560, 1440)
+            fake_ico(tmp / "shortcut.ico", [(32, 32), (256, 256)])
+            rep = steam_check.check([], assets=tmp)
+            art = rep["assets"]
+            self.assertEqual(sorted(art), sorted(["header capsule", "small capsule", "library capsule", "screenshots",
+                                                  "app icon", "library logo", "main capsule", "library hero",
+                                                  "shortcut icon"]))
+            self.assertEqual(len(art["screenshots"]), 4)
+            self.assertEqual(art["library logo"], ["logo_white.png"])  # tRNS counts as transparency
+            by_file = {(f["code"], f["path"].rsplit("/", 1)[-1]) for f in rep["findings"]}
+            for expected in [("old-capsule-size", "capsule_old.png"), ("logo-not-transparent", "logo.png"),
+                             ("hero-format", "hero.jpg"), ("app-icon-format", "app_icon.png"),
+                             ("screenshot-too-small", "shot_small.png"), ("wrong-size", "header_2x.png"),
+                             ("unrecognized-image", "random.png")]:
+                self.assertIn(expected, by_file)
+            missing = [f["message"] for f in rep["findings"] if f["code"] == "asset-missing"]
+            self.assertEqual(len(missing), 2)
+            self.assertTrue(any("vertical capsule" in m for m in missing))
+            self.assertTrue(any("4 screenshots" in m for m in missing))
+        finally:
+            shutil.rmtree(tmp)
+
+    def test_cli(self):
+        self.assertEqual(steam_check.main([str(self.STEAM / "scripts"), "--json"]), 1)
+        self.assertEqual(steam_check.main([str(self.STEAM / "content")]), 2)  # no app_build script
+        self.assertEqual(steam_check.main([]), 2)
 
 
 class UnrealCheckTest(unittest.TestCase):
