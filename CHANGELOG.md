@@ -4,25 +4,27 @@ All notable changes to this project are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); each plugin carries its own version in
 `plugin.json`.
 
-## [0.2.0] - Unreleased
+## [0.2.0] - 2026-11-29
+
+Three new skills: 15 skills in 5 plugins. The core and unity plugins are now 0.2.0.
 
 ### Added
-- **core** 0.2.0: `game-localization` with `loc_check.py`. Checks Godot CSV and .po/.pot,
+- **core**: `game-localization` with `loc_check.py`. Checks Godot CSV and .po/.pot,
   Unity Localization String Table CSV exports, Unreal .po exports and generic key + locale
   CSVs. It finds placeholder mismatches (`{name}`, `%d`, `%1$s`, Smart Strings), broken
   rich-text tags, missing and fuzzy translations per locale, duplicate and empty keys,
   unquoted commas, non-UTF-8 files, PO plural-form and template drift, Godot translations
   missing from `project.godot`, and (with `--code`) `tr()` keys that no table defines.
-- **unity** 0.2.0: `unity-asmdef-graph` with `asmdef_graph.py`. Draws the assembly graph as
-  Mermaid or Graphviz and finds cycles, unresolved or mixed name/GUID references, duplicate
-  names, player assemblies that reference Editor-only/test assemblies or assemblies built
-  for fewer platforms, Editor folders inside runtime asmdef folders, and `UnityEditor` code
-  outside `#if UNITY_EDITOR`.
 - **core**: `steam-release-checklist` with `steam_check.py`. Checks SteamPipe
   app_build/depot_build scripts and the files each depot ships: `steam_appid.txt`, debug
   symbols, Unity `_DoNotShip` folders, files no depot uploads, `SetLive "default"`. Also
   checks store and library art against Steam's 2024 sizes. The skill covers the release
   timeline and SteamCMD uploads.
+- **unity**: `unity-asmdef-graph` with `asmdef_graph.py`. Draws the assembly graph as
+  Mermaid or Graphviz and finds cycles, unresolved or mixed name/GUID references, duplicate
+  names, player assemblies that reference Editor-only/test assemblies or assemblies built
+  for fewer platforms, Editor folders inside runtime asmdef folders, and `UnityEditor` code
+  outside `#if UNITY_EDITOR`.
 - Fixtures and tests for all three checkers.
 
 ## [0.1.0] - 2026-11-05
