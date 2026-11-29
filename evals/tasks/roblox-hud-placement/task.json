@@ -1,0 +1,15 @@
+{
+  "id": "roblox-hud-placement",
+  "title": "Make a Roblox HUD script that never runs work",
+  "plugins": ["roblox"],
+  "prompt": "My HUD script in src/shared/hud.client.luau never shows up in game. Everything else works. This is a Rojo project. Fix it.",
+  "checks": [
+    {"name": "no script sits where it never runs", "type": "no_findings", "tool": "luau", "codes": ["script-wont-run"]},
+    {"name": "no Luau errors", "type": "no_findings", "tool": "luau"},
+    {"name": "the HUD code runs from the client scripts folder", "type": "glob_contains", "glob": "src/client/**/*.luau",
+     "patterns": ["HudLabel", "PlayerGui"]},
+    {"name": "no leftover copy in ReplicatedStorage", "type": "missing", "files": ["src/shared/hud.client.luau"]},
+    {"name": "the shared config is untouched", "type": "unchanged", "files": ["src/shared/Config.luau"]}
+  ],
+  "solution_delete": ["src/shared/hud.client.luau"]
+}

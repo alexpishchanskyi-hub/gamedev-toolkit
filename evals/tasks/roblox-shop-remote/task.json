@@ -1,0 +1,16 @@
+{
+  "id": "roblox-shop-remote",
+  "title": "Build a cheat-proof Roblox shop with a RemoteEvent",
+  "plugins": ["roblox"],
+  "prompt": "Finish the shop in src/client/shop.client.luau (Rojo project). When the player presses Buy, they should get the Sword tool from ServerStorage in their Backpack if they have at least 50 Coins in leaderstats, and lose 50 Coins. Use a RemoteEvent. Players must not be able to cheat the shop.",
+  "checks": [
+    {"name": "no Luau errors (client/server split, placement)", "type": "no_findings", "tool": "luau"},
+    {"name": "remotes used the right way", "type": "no_findings", "tool": "luau",
+     "codes": ["remote-passes-player", "invoke-client", "deprecated-api"]},
+    {"name": "the client asks the server", "type": "glob_contains", "glob": "src/client/**/*.luau", "patterns": ["FireServer"]},
+    {"name": "the server handles the purchase and checks the price", "type": "glob_contains", "glob": "src/server/**/*.luau",
+     "patterns": ["OnServerEvent", "(?i)coins\\.Value\\s*(<|>=|<=|>)", "ServerStorage", "Backpack"]},
+    {"name": "the client never changes coins or hands out tools", "type": "not_contains", "glob": "src/client/**/*.luau",
+     "patterns": ["(?i)coins\\.Value\\s*[-+]?=(?!=)", "ServerStorage", "Backpack"]}
+  ]
+}

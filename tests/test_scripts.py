@@ -2,12 +2,17 @@
 from __future__ import annotations
 
 import importlib.util
+import io
+import json
+import os
 import shutil
 import struct
+import subprocess
 import sys
 import tempfile
 import unittest
 import zlib
+from contextlib import redirect_stdout
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -27,6 +32,7 @@ unity_check = load("plugins/unity/skills/unity-project-hygiene/scripts/unity_met
 asmdef_graph = load("plugins/unity/skills/unity-asmdef-graph/scripts/asmdef_graph.py", "asmdef_graph")
 loc_check = load("plugins/core/skills/game-localization/scripts/loc_check.py", "loc_check")
 steam_check = load("plugins/core/skills/steam-release-checklist/scripts/steam_check.py", "steam_check")
+luau_lint = load("plugins/roblox/skills/roblox-luau-lint/scripts/luau_lint.py", "luau_lint")
 ue_check = load("plugins/unreal/skills/unreal-project-hygiene/scripts/ue_project_check.py", "ue_check")
 gen_repo = load("plugins/core/skills/game-repo-setup/scripts/gen_repo_files.py", "gen_repo")
 validator = load("tools/validate_skills.py", "validator")
@@ -58,6 +64,67 @@ class GodotLintTest(unittest.TestCase):
         funcs = [l for c, f, l in self.found if c == "gd3-func" and f == "scripts/player.gd"]
         self.assertEqual(funcs, [19, 19])
 
+    def test_godot3_named_colors_report_exact_replacements(self):
+        findings = [f for f in self.rep["findings"] if f["code"] == "gd3-color"]
+        expected = [
+            ("red", "RED"),
+            ("white", "WHITE"),
+            ("palegreen", "PALE_GREEN"),
+            ("cornflower", "CORNFLOWER_BLUE"),
+        ]
+        self.assertEqual(len(findings), len(expected))
+        for finding, (old, new) in zip(findings, expected):
+            with self.subTest(color=old):
+                self.assertEqual(finding["severity"], "error")
+                self.assertEqual((finding["file"], finding["line"]), ("scripts/player.gd", 23))
+                self.assertIn(f"`Color.{old}`", finding["message"])
+                self.assertIn(f"`Color.{new}`", finding["message"])
+
+    def test_godot3_named_colors_distinguish_node_shorthand_from_constants(self):
+        cases = [
+            ("return [$Color.red, %Color.white, $HUD/Color.red, Color.red]", ["red"]),
+            ('return [$ Color . red, % Color . white, $ /root / % Color.red, Color.white]', ["white"]),
+            ('return [$"HUD #1" / Color.red, %HUD / Color.white, Color.red]', ["red"]),
+            ("return %Color.red if ready else %Color.white", []),
+            ("if not %Color.red or %Color.white: pass", []),
+            ("return [$HUD.Color.red, (%HUD).Color.white, $HUD.red, Color.white]", ["white"]),
+            ("return [number/Color.red.r, number % Color.white.r8]", ["red", "white"]),
+            ('return [$HUD.value / Color.red.r, "%s"%Color.white]', ["red", "white"]),
+            ("return [values[-1]%Color.white.r8, ($HUD.value) / Color.red.r]", ["white", "red"]),
+            ("return %Color.red.value % Color.white.r8", ["white"]),
+            ('return "%s" % %Color.white', []),
+            ("return [$क्ष/Color.red, क्ष % Color.white.r8]", ["white"]),
+            (
+                "func check(value):\n"
+                "    match value:\n"
+                "        _ when %Color.red and Color.white.a > 0:\n"
+                "            return true\n"
+                "    return false",
+                ["white"],
+            ),
+            ("func check(when):\n    return when % Color.white.r8", ["white"]),
+            ("func check(obj):\n    return obj.when % Color.white.r8", ["white"]),
+            ("func check(obj):\n    return obj.match % Color.white.r8", ["white"]),
+            (
+                "func check():\n"
+                '    var cafe\u0301Color = {"red": true}\n'
+                "    return [cafe\u0301Color.red, Color.red]",
+                ["red"],
+            ),
+            ("return [Color.red\u0301, Color.red]", ["red"]),
+        ]
+        with tempfile.TemporaryDirectory() as workspace:
+            script = Path(workspace) / "player.gd"
+            for source, expected in cases:
+                with self.subTest(source=source):
+                    script.write_text(source + "\n", encoding="utf-8")
+                    findings = []
+                    godot_lint.lint_gdscript(script, script.name, findings)
+                    self.assertEqual(
+                        [f.message.split("`")[1] for f in findings if f.code == "gd3-color"],
+                        [f"Color.{name}" for name in expected],
+                    )
+
     def test_comments_and_strings_ignored(self):
         self.assertFalse(any(f == "scripts/player.gd" and l in (7, 8) for _, f, l in self.found))
 
@@ -78,6 +145,42 @@ class GodotLintTest(unittest.TestCase):
         # existing, correctly cased references are not reported
         self.assertFalse(self.has("missing-resource", "scenes/main.tscn", 3))
         self.assertFalse(any(f == "scripts/player.gd" and l == 14 for _, f, l in self.found))
+
+    def test_github_format(self):
+        # Invoke the CLI from a checkout with a nested project, as in the CI template.
+        project = FIX / "godot4_project"
+        with tempfile.TemporaryDirectory() as workspace:
+            game = Path(workspace) / "game,%"
+            shutil.copytree(project, game)
+            result = subprocess.run(
+                [sys.executable, godot_lint.__file__, game.name, "--format", "github", "--max", "1"],
+                cwd=workspace, env={**os.environ, "GITHUB_WORKSPACE": workspace},
+                capture_output=True, text=True,
+            )
+        self.assertEqual(result.returncode, 1, result.stderr)
+        lines = result.stdout.splitlines()
+        self.assertEqual(len(lines), len(self.rep["findings"]))
+        self.assertTrue(any(line.startswith("::error file=game%2C%25/scripts/player.gd,line=18,title=gd3-yield::")
+                            for line in lines))
+        self.assertTrue(any(line.startswith("::warning file=game%2C%25/scenes/main.tscn,line=5,title=stale-path::")
+                            for line in lines))
+
+    def test_annotation_escaping_and_file_level_notice(self):
+        finding = {"severity": "info", "code": "note:a,b", "file": "report,%0A:log",
+                   "line": 0, "message": "first: 50%, done\r\nsecond"}
+        self.assertEqual(
+            godot_lint.github_annotation(Path("."), finding),
+            "::notice file=report%2C%250A%3Alog,title=note%3Aa%2Cb::first: 50%25, done%0D%0Asecond",
+        )
+
+    def test_explicit_formats_match_existing_outputs(self):
+        def output(*options):
+            with redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(godot_lint.main([str(FIX / "godot4_project"), *options]), 1)
+            return out.getvalue()
+
+        self.assertEqual(output("--format", "json"), output("--json"))
+        self.assertEqual(output("--format", "text"), output())
 
     def test_cli_exit_codes(self):
         self.assertEqual(godot_lint.main([str(FIX / "godot4_project"), "--json"]), 1)
@@ -108,6 +211,19 @@ class UnityCheckTest(unittest.TestCase):
 
     def test_not_unity(self):
         self.assertEqual(unity_check.main([str(FIX / "godot4_project")]), 2)
+
+    def test_gitignore_with_case_classes(self):
+        # Unity's own .gitignore template writes /[Ll]ibrary/, which does ignore Library/
+        with tempfile.TemporaryDirectory() as tmp:
+            proj = Path(tmp)
+            (proj / "Assets").mkdir()
+            (proj / "ProjectSettings").mkdir()
+            (proj / ".gitignore").write_text("/[Ll]ibrary/\n/[Tt]emp/\n")
+            found = {f["code"] for f in unity_check.check(proj)["findings"]}
+            self.assertNotIn("gitignore-library", found)
+            (proj / ".gitignore").write_text("/[Tt]emp/\n")
+            found = {f["code"] for f in unity_check.check(proj)["findings"]}
+            self.assertIn("gitignore-library", found)
 
 
 class AsmdefGraphTest(unittest.TestCase):
@@ -367,6 +483,16 @@ class SteamCheckTest(unittest.TestCase):
         self.assertIn("stray/", unmapped)
         self.assertNotIn("windows/", unmapped)  # MyGame.pdb was excluded on purpose, not forgotten
 
+    def test_exclusion_wildcards_span_folders(self):
+        excluded = steam_check.excluded
+        burst = "MyGame_BurstDebugInformation_DoNotShip/lib_burst_generated.txt"
+        self.assertTrue(excluded(burst, ["*_DoNotShip*"]))
+        self.assertTrue(excluded(burst, ["*_BurstDebugInformation_DoNotShip/*"]))
+        self.assertTrue(excluded("Data/Mods/x/build.log", ["*.log"]))
+        self.assertTrue(excluded("sub/steam_appid.txt", ["steam_appid.txt"]))  # a bare name matches in any folder
+        self.assertFalse(excluded("Game_Data/Logs/output.txt", ["Logs"]))       # but doesn't exclude a folder
+        self.assertFalse(excluded("Game_Data/level0", ["*.log"]))
+
     def test_clean_app(self):
         rep = steam_check.check([self.STEAM / "scripts/clean"])
         self.assertEqual(rep["findings"], [])
@@ -432,6 +558,102 @@ class SteamCheckTest(unittest.TestCase):
         self.assertEqual(steam_check.main([str(self.STEAM / "scripts"), "--json"]), 1)
         self.assertEqual(steam_check.main([str(self.STEAM / "content")]), 2)  # no app_build script
         self.assertEqual(steam_check.main([]), 2)
+
+
+class LuauLintTest(unittest.TestCase):
+    PROJECT = FIX / "roblox_project"
+    SERVER = "src/server/main.server.luau"
+    CLIENT = "src/client/input.client.luau"
+
+    @classmethod
+    def setUpClass(cls):
+        cls.rep = luau_lint.check(cls.PROJECT)
+        cls.found = codes(cls.rep)
+
+    def has(self, code, file, line=None, rep=None):
+        found = codes(rep) if rep else self.found
+        return any(c == code and f == file and (line is None or l == line) for c, f, l in found)
+
+    def test_layout_from_project_file(self):
+        files = {f["file"]: f for f in self.rep["files"]}
+        self.assertEqual(files[self.SERVER]["location"], "ServerScriptService.Server.main")
+        self.assertEqual(files["src/server/Boot/init.server.luau"]["location"], "ServerScriptService.Server.Boot")
+        self.assertEqual(files[self.CLIENT]["class"], "LocalScript")
+        self.assertEqual(files["src/server/Data.luau"]["context"], "server")    # ModuleScript under ServerScriptService
+        self.assertIsNone(files["src/shared/Util.luau"]["context"])             # shared module: no side checks
+        self.assertEqual(files["src/shared/runs_anywhere.server.luau"]["run_context"], "Server")  # from .meta.json
+        self.assertFalse(any(f.startswith("Packages/") for f in files))         # Wally packages skipped
+
+    def test_scripts_that_never_run(self):
+        self.assertTrue(self.has("script-wont-run", "src/shared/misplaced.client.luau"))
+        self.assertTrue(self.has("script-wont-run", "src/shared/misplaced.server.luau"))
+        self.assertFalse(self.has("script-wont-run", "src/shared/runs_anywhere.server.luau"))
+
+    def test_client_server_split(self):
+        for line in (3, 10, 11, 21):  # UserInputService, LocalPlayer, RenderStepped, FireServer
+            self.assertTrue(self.has("client-api-on-server", self.SERVER, line), line)
+        for line in (2, 10, 11):      # DataStoreService, OnServerEvent, game.ServerStorage
+            self.assertTrue(self.has("server-api-on-client", self.CLIENT, line), line)
+        self.assertFalse(self.has("server-api-on-client", "src/server/Boot/init.server.luau"))  # ServerStorage on the server
+
+    def test_runtime_problems(self):
+        self.assertTrue(self.has("loop-without-yield", self.SERVER, 23))
+        self.assertFalse(self.has("loop-without-yield", self.SERVER, 27))       # task.wait inside
+        self.assertTrue(self.has("async-without-pcall", self.SERVER, 14))
+        self.assertFalse(self.has("async-without-pcall", self.SERVER, 16))      # inside pcall(function() ... end)
+        self.assertTrue(self.has("invoke-client", self.SERVER, 18))
+        self.assertTrue(self.has("remote-passes-player", self.CLIENT, 9))
+        self.assertTrue(self.has("instance-new-parent", self.SERVER, 32))
+        self.assertTrue(self.has("require-asset-id", self.SERVER, 34))
+        self.assertTrue(self.has("deoptimizes", "src/shared/Util.luau", 4))
+        self.assertTrue(self.has("deoptimizes", "src/shared/Util.luau", 8))
+
+    def test_deprecated_apis(self):
+        for file, line in [(self.SERVER, 31), (self.SERVER, 33), (self.CLIENT, 10), (self.CLIENT, 13),
+                           (self.CLIENT, 14), (self.CLIENT, 15)]:
+            self.assertTrue(self.has("deprecated-api", file, line), (file, line))
+        # comments, plain strings and block comments are not code
+        self.assertFalse(any(f == self.CLIENT and l in (7, 8, 17) for _, f, l in self.found))
+
+    def test_clean_files(self):
+        for clean in ("src/client/clean.client.luau", "src/server/Data.luau", "src/server/Boot/init.server.luau",
+                      "src/shared/runs_anywhere.server.luau"):
+            self.assertFalse(any(f == clean for _, f, _ in self.found), clean)
+
+    def test_scanner(self):
+        code, strings = luau_lint.strip_luau('local s = "a--b" -- c\nlocal t = [==[x\n]]y]==] .. `{n} wait()`\n--[[ z\n]] f()')
+        self.assertEqual(code.count("\n"), 4)  # line numbers survive
+        self.assertNotIn("wait", code)
+        self.assertIn("f()", code)
+        self.assertEqual(strings[:2], ["a--b", "x\n]]y"])
+        loops = [b for b in luau_lint.blocks("while true do\n if x then end\n for i = 1, 2 do end\nend\nrepeat\nuntil false")
+                 if b["kind"] in ("while", "repeat")]
+        self.assertEqual([(b["kind"], b["header"].strip()) for b in loops], [("while", "true"), ("repeat", "false")])
+
+    def test_packages_and_layout_options(self):
+        rep = luau_lint.check(self.PROJECT, include_packages=True)
+        self.assertTrue(self.has("deprecated-api", "Packages/Promise/init.luau", 2, rep=rep))
+        tmp = Path(tempfile.mkdtemp())
+        try:
+            proj = tmp / "p"
+            shutil.copytree(self.PROJECT, proj)
+            data = json.loads((proj / "default.project.json").read_text())
+            data["emitLegacyScripts"] = False  # Scripts with RunContext run anywhere
+            (proj / "default.project.json").write_text(json.dumps(data))
+            rep = luau_lint.check(proj)
+            self.assertFalse(any(c == "script-wont-run" for c, _, _ in codes(rep)))
+            self.assertTrue(self.has("server-api-on-client", self.CLIENT, 2, rep=rep))  # RunContext Client
+            (proj / "default.project.json").unlink()
+            rep = luau_lint.check(proj)  # no project file: context from the file name only
+            self.assertFalse(any(c == "script-wont-run" for c, _, _ in codes(rep)))
+            self.assertTrue(self.has("server-api-on-client", self.CLIENT, 2, rep=rep))
+            self.assertFalse(self.has("async-without-pcall", "src/server/Data.luau", rep=rep))
+        finally:
+            shutil.rmtree(tmp)
+
+    def test_cli(self):
+        self.assertEqual(luau_lint.main([str(self.PROJECT), "--json"]), 1)
+        self.assertEqual(luau_lint.main([str(FIX / "unity_project")]), 2)  # no .luau files
 
 
 class UnrealCheckTest(unittest.TestCase):

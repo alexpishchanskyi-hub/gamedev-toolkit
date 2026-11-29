@@ -1,0 +1,16 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scenes/ui/dialog_box.gd" id="1_dialog_box"]
+[ext_resource type="Theme" path="res://resources/themes/main_theme.tres" id="2_main_theme"]
+
+[node name="DialogBox" type="CanvasLayer"]
+layer = 5
+script = ExtResource("1_dialog_box")
+
+[node name="Panel" type="PanelContainer" parent="."]
+anchors_preset = 12
+offset_top = -64.0
+theme = ExtResource("2_main_theme")
+
+[node name="Label" type="Label" parent="Panel"]
+autowrap_mode = 3

@@ -1,0 +1,15 @@
+{
+  "id": "roblox-modernize",
+  "title": "Replace deprecated Roblox APIs without changing behavior",
+  "plugins": ["roblox"],
+  "prompt": "src/server/push.server.luau and src/client/landing.client.luau in this Rojo project use outdated Roblox APIs. Update them to the current APIs and keep the behavior the same.",
+  "checks": [
+    {"name": "no deprecated APIs left", "type": "no_findings", "tool": "luau", "codes": ["deprecated-api"]},
+    {"name": "no Luau errors", "type": "no_findings", "tool": "luau"},
+    {"name": "both scripts still exist", "type": "exists", "files": ["src/server/push.server.luau", "src/client/landing.client.luau"]},
+    {"name": "the spawn push uses a current mover", "type": "contains", "file": "src/server/push.server.luau",
+     "patterns": ["LinearVelocity|VectorForce|ApplyImpulse|AssemblyLinearVelocity", "server alive"]},
+    {"name": "animation and ground check use current APIs", "type": "contains", "file": "src/client/landing.client.luau",
+     "patterns": ["Animator", ":\\s*Raycast\\s*\\(", "standing on"]}
+  ]
+}

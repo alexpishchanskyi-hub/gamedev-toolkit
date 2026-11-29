@@ -1,0 +1,6 @@
+keys,en,fr,de
+GREETING,"Hello, {name}!","Bonjour, {name} !","Hallo, {name}!"
+SCORE,Score: %d,Score : %d,Punkte: %d
+QUIT,Quit,Quitter,Beenden
+ITEMS,You found %d items in %s,Vous avez trouvé %d objets dans %s,Du hast %d Gegenstände in %s gefunden
+SAVED,"Game saved, see you soon","Partie sauvegardée, à bientôt","Spiel gespeichert, bis bald"

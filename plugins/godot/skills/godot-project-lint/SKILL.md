@@ -18,6 +18,7 @@ so it is fast and safe to run anywhere, including CI.
 ```bash
 python scripts/godot_lint.py path/to/project            # human-readable
 python scripts/godot_lint.py path/to/project --json     # for parsing
+python scripts/godot_lint.py path/to/project --format github  # GitHub Actions annotations
 python scripts/godot_lint.py . --include-addons         # also check res://addons
 ```
 

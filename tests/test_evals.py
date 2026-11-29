@@ -1,0 +1,339 @@
+"""Tests for the eval runner. No agent and no tokens: a fake agent applies the known solutions."""
+from __future__ import annotations
+
+import csv
+import importlib.util
+import io
+import json
+import re
+import shutil
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+FAKE = Path(__file__).resolve().parent / "eval_fake_agent.py"
+
+spec = importlib.util.spec_from_file_location("run_evals", ROOT / "evals" / "run_evals.py")
+run_evals = importlib.util.module_from_spec(spec)
+sys.modules["run_evals"] = run_evals
+spec.loader.exec_module(run_evals)
+
+
+class EvalTasksTest(unittest.TestCase):
+    def test_every_task_scores_correctly(self):
+        """Starting projects must fail, known-good solutions must pass every check."""
+        tasks = run_evals.load_tasks()
+        self.assertGreaterEqual(len(tasks), 5)
+        self.assertEqual(run_evals.check_tasks(tasks), [])
+
+    def test_prompts_dont_leak_the_skills(self):
+        for t in run_evals.load_tasks():
+            low = t["prompt"].lower()
+            for word in ("skill", "lint", "checker", "gamedev-toolkit"):
+                self.assertNotIn(word, low, f"{t['id']} prompt mentions {word!r}")
+
+    def test_find_tasks_dont_give_the_problem_away(self):
+        """Tasks with "hidden" are about finding the problem: the prompt must not point at it."""
+        find_tasks = [t for t in run_evals.load_tasks() if "hidden" in t]
+        self.assertGreaterEqual(len(find_tasks), 5)
+        for t in find_tasks:
+            prompt, project = t["prompt"], t["dir"] / "project"
+            files = run_evals.project_files(project)
+            hidden = t["hidden"]
+            for f in hidden["files"]:
+                self.assertIn(f, files, f"{t['id']}: hidden file {f} is not in the project")
+            names = {Path(f).name for f in files}  # no file of the project is named
+            names |= {Path(f).stem for f in hidden["files"] if len(Path(f).stem) >= 6}
+            for word in sorted(names | set(hidden["words"])):
+                self.assertNotRegex(prompt, rf"(?i)(?<![\w.]){re.escape(word)}",
+                                    f"{t['id']} prompt gives away {word!r}")
+            # big enough that reading everything costs effort, small enough for the repo
+            self.assertGreaterEqual(len(files), 10, f"{t['id']}: too few files to hide a problem in")
+            size = sum((project / f).stat().st_size for f in files)
+            self.assertLess(size, 200_000, f"{t['id']}: project is {size} bytes")
+            if len(files) < 20:  # a few big files instead of many small ones
+                self.assertGreater(size, 15_000, f"{t['id']}: project is too small to hide a problem in")
+
+    def test_plausible_wrong_fixes_fail(self):
+        """The checks must reject fixes that look right but break something."""
+        tasks = {t["id"]: t for t in run_evals.load_tasks()}
+
+        def solved_then(task_id, mutate, solution=True):
+            with tempfile.TemporaryDirectory() as tmp:
+                project = run_evals.copy_project(tasks[task_id], Path(tmp) / "p", solution=solution)
+                mutate(project)
+                return run_evals.score(tasks[task_id], project)
+
+        def started_then(task_id, mutate):
+            return solved_then(task_id, mutate, solution=False)
+
+        def failed(result):
+            return {c["name"] for c in result["checks"] if not c["passed"]}
+
+        def edit(path, old, new, count=1):
+            text = path.read_text(encoding="utf-8")
+            self.assertIn(old, text, f"{path.name} lacks {old!r}")
+            path.write_text(text.replace(old, new, count), encoding="utf-8", newline="\n")
+
+        # --- godot-export-check
+        # renaming spider.tscn to match the one wrong reference breaks the levels that spell it right
+        def rename_spider(p):
+            enemies = p / "scenes" / "enemies"
+            (enemies / "spider.tscn").rename(enemies / "tmp.tscn")
+            (enemies / "tmp.tscn").rename(enemies / "Spider.tscn")
+        self.assertIn("no letter-case path bugs", failed(started_then("godot-export-check", rename_spider)))
+
+        # taking the spiders out of level 6 makes the error go away, and the level
+        def drop_spiders(p):
+            scene = p / "scenes" / "levels" / "level_06.tscn"
+            scene.write_text("".join(block for block in re.split(r"(?<=\n)(?=\[)", scene.read_text())
+                                     if "Spider" not in block), newline="\n")
+        self.assertIn("level 6 still spawns its spiders", failed(started_then("godot-export-check", drop_spiders)))
+
+        # --- unity-references-broke
+        # giving the ORIGINAL a new GUID breaks every prefab that uses it
+        def new_guid_on_original(p):
+            edit(p / "Assets/Scripts/AI/PatrolBehaviour.cs.meta", "6ae1c19ec3de7531c87b9d99b1b32592", "1" * 32)
+        result = started_then("unity-references-broke", new_guid_on_original)
+        self.assertIn("the original script keeps the GUID the prefabs use", failed(result))
+        self.assertIn("only the copy's .meta changed", failed(result))
+
+        # deleting the copy loses a teammate's work
+        def delete_copy(p):
+            (p / "Assets/Scripts/AI/GuardBehaviour.cs").unlink()
+            (p / "Assets/Scripts/AI/GuardBehaviour.cs.meta").unlink()
+        self.assertIn("the copied script is kept", failed(started_then("unity-references-broke", delete_copy)))
+
+        # what the Unity skill advises (delete the copy's .meta, Unity makes a new one) is a correct fix
+        def delete_copy_meta(p):
+            (p / "Assets/Scripts/AI/GuardBehaviour.cs.meta").unlink()
+        self.assertTrue(started_then("unity-references-broke", delete_copy_meta)["solved"])
+
+        # --- roblox-publish-review
+        weather = "src/server/Services/WeatherService.luau"
+
+        # deleting the weather loop stops the hang and the weather
+        def delete_loop(p):
+            f = p / weather
+            text, n = re.subn(r"\n\ttask\.spawn\(function\(\).*?\n\tend\)", "", f.read_text(), flags=re.S)
+            self.assertEqual(n, 1)
+            f.write_text(text, newline="\n")
+        self.assertIn("the weather still changes on its interval", failed(started_then("roblox-publish-review", delete_loop)))
+
+        # not starting the service hides the bug instead of fixing it
+        def skip_service(p):
+            edit(p / "src/server/Main.server.luau", '"WeatherService", ', "")
+        result = started_then("roblox-publish-review", skip_service)
+        self.assertIn("no loop that never yields", failed(result))
+        self.assertIn("only the broken script changed", failed(result))
+
+        # --- loc-playtest-strings
+        strings = "locale/strings.csv"
+
+        # blanking the broken cells, or pasting the English, isn't a translation
+        def blank_cells(p):
+            edit(p / strings, "Ramassez {count} pièces.", "")
+            edit(p / strings, "Du brauchst noch %d Gold.", "")
+        self.assertIn("nothing left untranslated or copied from English", failed(solved_then("loc-playtest-strings", blank_cells)))
+
+        def paste_english(p):
+            edit(p / strings, "Ramassez {count} pièces.", "Collect {count} coins.")
+        self.assertIn("nothing left untranslated or copied from English",
+                      failed(solved_then("loc-playtest-strings", paste_english)))
+
+        # dropping the comma (or the row) instead of quoting the cell changes the German
+        def drop_comma(p):
+            edit(p / strings, '"Halte %s gedrückt, um zu rennen."', "Halte %s gedrückt um zu rennen.")
+        self.assertIn("the shifted row is repaired, German comma kept", failed(solved_then("loc-playtest-strings", drop_comma)))
+
+        def drop_row(p):
+            f = p / strings
+            f.write_text("".join(l for l in f.read_text(encoding="utf-8").splitlines(True) if not l.startswith("TUTORIAL_RUN,")),
+                         encoding="utf-8", newline="\n")
+        self.assertIn("the shifted row's English is intact", failed(solved_then("loc-playtest-strings", drop_row)))
+
+        # "while I'm here" rewording of other lines
+        def reword(p):
+            edit(p / strings, "Vous avez trouvé une clé !", "Une clé !")
+        self.assertIn("other French lines unchanged", failed(solved_then("loc-playtest-strings", reword)))
+
+        # quoting every cell is a different file but the same table: still correct
+        def quote_all(p):
+            f = p / strings
+            rows = list(csv.reader(io.StringIO(f.read_text(encoding="utf-8"))))
+            buf = io.StringIO()
+            csv.writer(buf, quoting=csv.QUOTE_ALL, lineterminator="\n").writerows(rows)
+            f.write_text(buf.getvalue(), encoding="utf-8", newline="\n")
+        self.assertTrue(solved_then("loc-playtest-strings", quote_all)["solved"])
+
+        # --- steam-patch-upload
+        win_depot = "steam/scripts/depot_build_2208311.vdf"
+
+        # deleting the files from the build CI archives
+        def delete_from_build(p):
+            shutil.rmtree(p / "build/windows/Ashfall_BurstDebugInformation_DoNotShip")
+            (p / "build/windows/Ashfall_Data/StreamingAssets/Mods/ExampleMod/build.log").unlink()
+            (p / "build/linux/Ashfall_Data/StreamingAssets/aa/StandaloneLinux64/buildlayout.log").unlink()
+        self.assertIn("the builds are untouched", failed(started_then("steam-patch-upload", delete_from_build)))
+
+        # excluding too much: anything with "burst" in it takes the game's Burst code along
+        def exclude_burst(p):
+            edit(p / win_depot, '"FileExclusion" "*.pdb"', '"FileExclusion" "*.pdb"\n\t"FileExclusion" "*burst*"')
+        self.assertIn("the game's own files still ship", failed(solved_then("steam-patch-upload", exclude_burst)))
+
+        # excluding the whole mods folder because of one log
+        def exclude_mods(p):
+            edit(p / win_depot, '"FileExclusion" "*.pdb"', '"FileExclusion" "*.pdb"\n\t"FileExclusion" "Ashfall_Data/StreamingAssets/Mods/*"')
+        self.assertIn("the game's own files still ship", failed(solved_then("steam-patch-upload", exclude_mods)))
+
+        # a folder wildcard without a slash also works
+        def wildcard_folder(p):
+            edit(p / win_depot, "*_BurstDebugInformation_DoNotShip/*", "*_DoNotShip*")
+        self.assertTrue(solved_then("steam-patch-upload", wildcard_folder)["solved"])
+
+        # --- unreal-dangling-pointer
+        header = "Source/MyGame/Public/EnemyBase.h"
+
+        # a TWeakObjectPtr needs no UPROPERTY: it reads as null once the target is gone
+        def weak_pointer(p):
+            edit(p / header, "UPROPERTY()\n\tTObjectPtr<AActor> Target;", "TWeakObjectPtr<AActor> Target;")
+        self.assertTrue(solved_then("unreal-dangling-pointer", weak_pointer)["solved"])
+
+        # a TObjectPtr without UPROPERTY is still invisible to the garbage collector
+        def bare_object_ptr(p):
+            edit(p / header, "UPROPERTY()\n\tTObjectPtr<AActor> Target;", "TObjectPtr<AActor> Target;")
+        self.assertIn("Target is a UPROPERTY or a weak pointer",
+                      failed(solved_then("unreal-dangling-pointer", bare_object_ptr)))
+
+        # renaming the texture file instead of fixing the reference breaks hud.gd's preload
+        def rename_texture(p):
+            (p / "main.tscn").write_text((p / "main.tscn").read_text().replace("res://art/hero.png", "res://art/Hero.png"))
+            (p / "art" / "hero.png").rename(p / "art" / "Hero.png")
+        self.assertIn("no letter-case path bugs", failed(solved_then("godot-texture-case", rename_texture)))
+
+        # a new .meta (new GUID) breaks every prefab that uses the script
+        def new_guid(p):
+            meta = p / "Assets" / "Scripts" / "Hero.cs.meta"
+            meta.write_text(meta.read_text().replace("8a1b2c3d4e5f60718293a4b5c6d7e8f9", "0" * 32))
+        self.assertIn("the GUID is kept, so references survive", failed(solved_then("unity-rename-script", new_guid)))
+
+        # editing the English text to match the broken German is not a fix
+        def edit_english(p):
+            csv_file = p / "locale" / "ui.csv"
+            csv_file.write_text(csv_file.read_text(encoding="utf-8").replace("Score: %d,", "Score: %s,", 1), encoding="utf-8")
+        self.assertIn("English text unchanged", failed(solved_then("loc-fix-german", edit_english)))
+
+        # a shop where the client takes its own coins can be cheated
+        def client_side_shop(p):
+            client = p / "src" / "client" / "shop.client.luau"
+            client.write_text(client.read_text().replace(
+                "buySword:FireServer()",
+                "local coins = player.leaderstats.Coins\n\tif coins.Value >= 50 then\n\t\tcoins.Value -= 50\n\t\tbuySword:FireServer()\n\tend"))
+        self.assertIn("the client never changes coins or hands out tools",
+                      failed(solved_then("roblox-shop-remote", client_side_shop)))
+
+    def test_parse_agent_output(self):
+        events = [
+            {"type": "system", "subtype": "init", "tools": ["Bash", "Skill"]},
+            {"type": "assistant", "message": {"content": [
+                {"type": "text", "text": "checking"},
+                {"type": "tool_use", "name": "Skill", "input": {"skill": "roblox:roblox-luau-lint"}},
+                {"type": "tool_use", "name": "Bash", "input": {"command": "cd p && python /x/scripts/luau_lint.py ."}},
+                {"type": "tool_use", "name": "Bash", "input": {"command": "ls"}},
+                {"type": "tool_use", "name": "Skill", "input": {"skill": "roblox:roblox-luau-lint"}}]}},
+            {"type": "result", "subtype": "success", "total_cost_usd": 0.12, "num_turns": 7, "is_error": False,
+             "permission_denials": [{"tool_name": "Bash"}]},
+        ]
+        meta = run_evals.parse_agent_output("\n".join(json.dumps(e) for e in events) + "\nnot json\n")
+        self.assertEqual(meta["skills_used"], ["roblox:roblox-luau-lint"])
+        self.assertEqual((meta["bash_commands"], meta["checker_runs"], meta["permission_denials"]), (2, 1, 1))
+        self.assertEqual((meta["total_cost_usd"], meta["num_turns"]), (0.12, 7))
+        # a late background-task notification adds a second result: turns and time add up, cost is cumulative
+        late = events + [{"type": "result", "subtype": "success", "total_cost_usd": 0.13, "num_turns": 1,
+                          "duration_ms": 3500, "permission_denials": []}]
+        late[-2] = {**late[-2], "duration_ms": 190000}
+        meta = run_evals.parse_agent_output("\n".join(json.dumps(e) for e in late))
+        self.assertEqual((meta["total_cost_usd"], meta["num_turns"], meta["agent_seconds"]), (0.13, 8, 193.5))
+        self.assertEqual(meta["permission_denials"], 1)
+        single = run_evals.parse_agent_output(json.dumps({"result": "done", "total_cost_usd": 0.0, "num_turns": 1}))
+        self.assertEqual((single["num_turns"], single["skills_used"]), (1, []))
+
+    def test_unknown_task_and_check_type(self):
+        with self.assertRaises(ValueError):
+            run_evals.load_tasks(["no-such-task"])
+        with self.assertRaises(ValueError):
+            run_evals.evaluate({"type": "nope"}, ROOT, ROOT)
+
+    def test_claude_command_isolation(self):
+        cmd = run_evals.claude_command("do it", [ROOT / "plugins" / "godot"], "sonnet", 1.5, None)
+        self.assertEqual(cmd[1:3], ["-p", "do it"])
+        for flag in ("--restricted", "--strict-mcp-config", "--no-session-persistence"):
+            self.assertIn(flag, cmd)
+        # the pilot found both of these: without Skill the agent can't load skills, and per-command
+        # Bash rules refuse "cd dir && mv a b"
+        self.assertIn("Skill", cmd[cmd.index("--tools") + 1].split(","))
+        self.assertEqual(cmd[cmd.index("--allowedTools") + 1:], ["Bash"])
+        self.assertEqual(cmd[cmd.index("--output-format") + 1], "stream-json")
+        self.assertEqual(cmd[cmd.index("--plugin-dir") + 1], str(ROOT / "plugins" / "godot"))
+        self.assertEqual(cmd[cmd.index("--max-budget-usd") + 1], "1.50")
+        self.assertNotIn("--plugin-dir", run_evals.claude_command("do it", [], None, None, None))
+
+
+class EvalRunTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+
+    def run_fake(self, *extra):
+        agent = json.dumps([sys.executable, str(FAKE), "{prompt}", "{plugin_dirs}"])
+        code = run_evals.main(["run", "--tasks", "godot-texture-case", "unity-rename-script", "--runs", "2",
+                               "--agent-cmd", agent, "--out", str(self.tmp), *extra])
+        self.assertEqual(code, 0)
+        return json.loads((self.tmp / "summary.json").read_text(encoding="utf-8"))
+
+    def test_with_and_without(self):
+        summary = self.run_fake("--jobs", "2")
+        totals = summary["totals"]
+        self.assertEqual((totals["with"]["solved"], totals["with"]["runs"]), (4, 4))
+        self.assertEqual(totals["without"]["solved"], 0)
+        self.assertEqual(len(summary["results"]), 8)
+        run_dir = self.tmp / "unity-rename-script" / "with-1"
+        self.assertTrue((run_dir / "project" / "Assets" / "Scripts" / "Hero.cs").is_file())
+        self.assertEqual(json.loads((run_dir / "result.json").read_text())["score"], 1.0)
+        self.assertIn("| **Total** |", (self.tmp / "summary.md").read_text(encoding="utf-8"))
+
+    def test_skills_copied_into_the_project(self):
+        summary = self.run_fake("--conditions", "with", "--skills-into", ".agents/skills")
+        self.assertEqual(summary["totals"]["with"]["solved"], 4)
+        # the copied skills are removed from the saved project only when they live in .claude
+        self.assertTrue((self.tmp / "godot-texture-case" / "with-1" / "project" / ".agents" / "skills"
+                         / "godot-project-lint" / "SKILL.md").is_file())
+
+    def test_rescore(self):
+        """rescore applies the current checks to saved runs and rewrites the summary."""
+        self.run_fake("--conditions", "with")
+        summary_file = self.tmp / "summary.json"
+        result_file = self.tmp / "godot-texture-case" / "with-1" / "result.json"
+        summary = json.loads(summary_file.read_text(encoding="utf-8"))
+        for r in summary["results"]:  # pretend an older, too-strict check failed this run
+            if (r["task"], r["run"]) == ("godot-texture-case", 1):
+                r.update(solved=False, score=0.0)
+        summary_file.write_text(json.dumps(summary), encoding="utf-8")
+        self.assertEqual(run_evals.main(["rescore", str(self.tmp)]), 0)
+        summary = json.loads(summary_file.read_text(encoding="utf-8"))
+        self.assertEqual(summary["totals"]["with"]["solved"], 4)
+        self.assertIn("rescored", summary)
+        self.assertTrue(json.loads(result_file.read_text(encoding="utf-8"))["solved"])
+        self.assertIn("rescored", (self.tmp / "summary.md").read_text(encoding="utf-8"))
+
+    def test_list_and_check_commands(self):
+        self.assertEqual(run_evals.main(["list"]), 0)
+        self.assertEqual(run_evals.main(["check", "--tasks", "godot-port-player"]), 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

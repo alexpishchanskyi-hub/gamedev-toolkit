@@ -1,6 +1,6 @@
 {
   "name": "unity",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Unity skills: version-aware C# linting and conventions, .meta/GUID hygiene, assembly definition graph and checks, batchmode tests and builds.",
   "author": {
     "name": "flxnsee",

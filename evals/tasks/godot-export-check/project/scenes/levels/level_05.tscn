@@ -1,0 +1,79 @@
+[gd_scene load_steps=13 format=3]
+
+[ext_resource type="Script" path="res://scenes/levels/level.gd" id="1_level"]
+[ext_resource type="TileSet" path="res://resources/tiles/cave_tileset.tres" id="2_cave_tileset"]
+[ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="3_player"]
+[ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="4_hud"]
+[ext_resource type="PackedScene" path="res://scenes/menus/pause_menu.tscn" id="5_pause_menu"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/spider.tscn" id="6_spider"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/bat.tscn" id="7_bat"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/slime.tscn" id="8_slime"]
+[ext_resource type="PackedScene" path="res://scenes/pickups/coin.tscn" id="9_coin"]
+[ext_resource type="PackedScene" path="res://scenes/pickups/lantern_oil.tscn" id="10_lantern_oil"]
+[ext_resource type="PackedScene" path="res://scenes/pickups/heart.tscn" id="11_heart"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_1"]
+size = Vector2(16, 32)
+
+[node name="Level05" type="Node2D"]
+script = ExtResource("1_level")
+level_id = 5
+level_name = "Dripping Tunnels"
+next_level = "res://scenes/levels/level_06.tscn"
+music = "cave"
+dark = true
+
+[node name="Tiles" type="TileMapLayer" parent="."]
+tile_set = ExtResource("2_cave_tileset")
+
+[node name="Player" parent="." instance=ExtResource("3_player")]
+position = Vector2(32, 296)
+
+[node name="Enemies" type="Node2D" parent="."]
+
+[node name="Spider" parent="Enemies" instance=ExtResource("6_spider")]
+position = Vector2(680, 208)
+
+[node name="Bat" parent="Enemies" instance=ExtResource("7_bat")]
+position = Vector2(216, 232)
+
+[node name="Slime" parent="Enemies" instance=ExtResource("8_slime")]
+position = Vector2(664, 280)
+
+[node name="Pickups" type="Node2D" parent="."]
+
+[node name="Coin" parent="Pickups" instance=ExtResource("9_coin")]
+position = Vector2(168, 136)
+
+[node name="Coin2" parent="Pickups" instance=ExtResource("9_coin")]
+position = Vector2(288, 184)
+
+[node name="Coin3" parent="Pickups" instance=ExtResource("9_coin")]
+position = Vector2(1024, 152)
+
+[node name="Coin4" parent="Pickups" instance=ExtResource("9_coin")]
+position = Vector2(840, 232)
+
+[node name="Coin5" parent="Pickups" instance=ExtResource("9_coin")]
+position = Vector2(272, 240)
+
+[node name="Coin6" parent="Pickups" instance=ExtResource("9_coin")]
+position = Vector2(568, 96)
+
+[node name="LanternOil" parent="Pickups" instance=ExtResource("10_lantern_oil")]
+position = Vector2(504, 200)
+
+[node name="Heart" parent="Pickups" instance=ExtResource("11_heart")]
+position = Vector2(632, 136)
+
+[node name="Exit" type="Area2D" parent="."]
+collision_layer = 0
+collision_mask = 2
+position = Vector2(1272, 280)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Exit"]
+shape = SubResource("RectangleShape2D_1")
+
+[node name="Hud" parent="." instance=ExtResource("4_hud")]
+
+[node name="PauseMenu" parent="." instance=ExtResource("5_pause_menu")]

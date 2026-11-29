@@ -104,6 +104,7 @@ func pop() -> void:
 | `scene.instance()` | `scene.instantiate()` |
 | `get_tree().change_scene("res://x.tscn")` | `get_tree().change_scene_to_file("res://x.tscn")` |
 | `Tween.new()` + `add_child` | `create_tween()` |
+| `Color.red`, `Color.palegreen` | `Color.RED`, `Color.PALE_GREEN` ([named colors](https://docs.godotengine.org/en/4.0/tutorials/migrating/upgrading_to_godot_4.html)) |
 | `rect_position`, `rect_size`, `rect_min_size` | `position`, `size`, `custom_minimum_size` |
 | `rand_range`, `deg2rad`, `stepify`, `range_lerp` | `randf_range`, `deg_to_rad`, `snapped`, `remap` |
 | `File.new()` / `Directory.new()` | `FileAccess.open(path, FileAccess.READ)` / `DirAccess.open(path)` |

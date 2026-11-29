@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &1001
+GameObject:
+  m_ObjectHideFlags: 0
+  m_Component:
+  - component: {fileID: 1002}
+  - component: {fileID: 1003}
+  m_Name: Player
+--- !u!4 &1002
+Transform:
+  m_GameObject: {fileID: 1001}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+--- !u!114 &1003
+MonoBehaviour:
+  m_GameObject: {fileID: 1001}
+  m_Enabled: 1
+  m_Script: {fileID: 11500000, guid: 8a1b2c3d4e5f60718293a4b5c6d7e8f9, type: 3}
+  health: 100

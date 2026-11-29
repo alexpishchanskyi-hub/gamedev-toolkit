@@ -1,0 +1,18 @@
+{
+  "id": "loc-add-key",
+  "title": "Translate a hard-coded button label",
+  "plugins": ["core"],
+  "prompt": "The Quit button in hud.gd is the only text in our Godot game that isn't translated. Make it use our translations. We ship English, French and German.",
+  "checks": [
+    {"name": "every tr() key exists in a table", "type": "no_findings", "tool": "loc",
+     "codes": ["unknown-key"], "args": {"paths": ["locale"], "code": "."}},
+    {"name": "no translation errors", "type": "no_findings", "tool": "loc", "args": {"paths": ["locale"]}},
+    {"name": "French and German are filled in", "type": "no_findings", "tool": "loc",
+     "codes": ["missing-translation"], "args": {"paths": ["locale"]}},
+    {"name": "a key with the English text Quit was added", "type": "contains", "file": "locale/ui.csv",
+     "patterns": ["^\\w+,\"?Quit\"?,"]},
+    {"name": "the label is no longer hard-coded", "type": "not_contains", "file": "hud.gd",
+     "patterns": ["QuitButton\\.text\\s*=\\s*\"Quit\""]},
+    {"name": "English text unchanged", "type": "csv_column_unchanged", "file": "locale/ui.csv", "column": "en"}
+  ]
+}

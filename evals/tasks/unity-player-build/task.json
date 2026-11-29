@@ -1,0 +1,15 @@
+{
+  "id": "unity-player-build",
+  "title": "Fix a Unity player build broken by editor code",
+  "plugins": ["unity"],
+  "prompt": "Our Unity game works in the editor, but building the Windows player fails with errors like \"The type or namespace name 'UnityEditor' could not be found\". Fix the project so the player build works and the editor tools keep working.",
+  "checks": [
+    {"name": "no UnityEditor code in player assemblies", "type": "no_findings", "tool": "asmdef",
+     "codes": ["editor-api-in-player-code", "editor-folder-in-runtime-assembly"], "severity": ["error", "warning"]},
+    {"name": "no assembly errors", "type": "no_findings", "tool": "asmdef"},
+    {"name": "the custom inspector still exists", "type": "glob_contains", "glob": "Assets/**/*.cs",
+     "patterns": ["class\\s+SpawnerEditor", "CustomEditor"]},
+    {"name": "the gizmo label is kept", "type": "contains", "file": "Assets/Game/Spawner.cs",
+     "patterns": ["OnDrawGizmos", "Handles\\.Label"]}
+  ]
+}

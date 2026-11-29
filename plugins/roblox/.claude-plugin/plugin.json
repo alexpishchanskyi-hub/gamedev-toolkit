@@ -1,0 +1,19 @@
+{
+  "name": "roblox",
+  "version": "0.1.0",
+  "description": "Roblox skills: modern, secure Luau (client/server split, remotes, data stores) and a linter for Rojo projects that finds scripts that never run, client/server mix-ups and deprecated APIs.",
+  "author": {
+    "name": "flxnsee",
+    "url": "https://github.com/flxnsee"
+  },
+  "license": "MIT",
+  "keywords": [
+    "gamedev",
+    "agent-skills",
+    "roblox",
+    "luau",
+    "rojo"
+  ],
+  "homepage": "https://github.com/flxnsee/gamedev-toolkit",
+  "repository": "https://github.com/flxnsee/gamedev-toolkit"
+}
