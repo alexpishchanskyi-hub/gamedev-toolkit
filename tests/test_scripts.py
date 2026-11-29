@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 import shutil
 import struct
 import sys
@@ -27,6 +28,7 @@ unity_check = load("plugins/unity/skills/unity-project-hygiene/scripts/unity_met
 asmdef_graph = load("plugins/unity/skills/unity-asmdef-graph/scripts/asmdef_graph.py", "asmdef_graph")
 loc_check = load("plugins/core/skills/game-localization/scripts/loc_check.py", "loc_check")
 steam_check = load("plugins/core/skills/steam-release-checklist/scripts/steam_check.py", "steam_check")
+luau_lint = load("plugins/roblox/skills/roblox-luau-lint/scripts/luau_lint.py", "luau_lint")
 ue_check = load("plugins/unreal/skills/unreal-project-hygiene/scripts/ue_project_check.py", "ue_check")
 gen_repo = load("plugins/core/skills/game-repo-setup/scripts/gen_repo_files.py", "gen_repo")
 validator = load("tools/validate_skills.py", "validator")
@@ -432,6 +434,102 @@ class SteamCheckTest(unittest.TestCase):
         self.assertEqual(steam_check.main([str(self.STEAM / "scripts"), "--json"]), 1)
         self.assertEqual(steam_check.main([str(self.STEAM / "content")]), 2)  # no app_build script
         self.assertEqual(steam_check.main([]), 2)
+
+
+class LuauLintTest(unittest.TestCase):
+    PROJECT = FIX / "roblox_project"
+    SERVER = "src/server/main.server.luau"
+    CLIENT = "src/client/input.client.luau"
+
+    @classmethod
+    def setUpClass(cls):
+        cls.rep = luau_lint.check(cls.PROJECT)
+        cls.found = codes(cls.rep)
+
+    def has(self, code, file, line=None, rep=None):
+        found = codes(rep) if rep else self.found
+        return any(c == code and f == file and (line is None or l == line) for c, f, l in found)
+
+    def test_layout_from_project_file(self):
+        files = {f["file"]: f for f in self.rep["files"]}
+        self.assertEqual(files[self.SERVER]["location"], "ServerScriptService.Server.main")
+        self.assertEqual(files["src/server/Boot/init.server.luau"]["location"], "ServerScriptService.Server.Boot")
+        self.assertEqual(files[self.CLIENT]["class"], "LocalScript")
+        self.assertEqual(files["src/server/Data.luau"]["context"], "server")    # ModuleScript under ServerScriptService
+        self.assertIsNone(files["src/shared/Util.luau"]["context"])             # shared module: no side checks
+        self.assertEqual(files["src/shared/runs_anywhere.server.luau"]["run_context"], "Server")  # from .meta.json
+        self.assertFalse(any(f.startswith("Packages/") for f in files))         # Wally packages skipped
+
+    def test_scripts_that_never_run(self):
+        self.assertTrue(self.has("script-wont-run", "src/shared/misplaced.client.luau"))
+        self.assertTrue(self.has("script-wont-run", "src/shared/misplaced.server.luau"))
+        self.assertFalse(self.has("script-wont-run", "src/shared/runs_anywhere.server.luau"))
+
+    def test_client_server_split(self):
+        for line in (3, 10, 11, 21):  # UserInputService, LocalPlayer, RenderStepped, FireServer
+            self.assertTrue(self.has("client-api-on-server", self.SERVER, line), line)
+        for line in (2, 10, 11):      # DataStoreService, OnServerEvent, game.ServerStorage
+            self.assertTrue(self.has("server-api-on-client", self.CLIENT, line), line)
+        self.assertFalse(self.has("server-api-on-client", "src/server/Boot/init.server.luau"))  # ServerStorage on the server
+
+    def test_runtime_problems(self):
+        self.assertTrue(self.has("loop-without-yield", self.SERVER, 23))
+        self.assertFalse(self.has("loop-without-yield", self.SERVER, 27))       # task.wait inside
+        self.assertTrue(self.has("async-without-pcall", self.SERVER, 14))
+        self.assertFalse(self.has("async-without-pcall", self.SERVER, 16))      # inside pcall(function() ... end)
+        self.assertTrue(self.has("invoke-client", self.SERVER, 18))
+        self.assertTrue(self.has("remote-passes-player", self.CLIENT, 9))
+        self.assertTrue(self.has("instance-new-parent", self.SERVER, 32))
+        self.assertTrue(self.has("require-asset-id", self.SERVER, 34))
+        self.assertTrue(self.has("deoptimizes", "src/shared/Util.luau", 4))
+        self.assertTrue(self.has("deoptimizes", "src/shared/Util.luau", 8))
+
+    def test_deprecated_apis(self):
+        for file, line in [(self.SERVER, 31), (self.SERVER, 33), (self.CLIENT, 10), (self.CLIENT, 13),
+                           (self.CLIENT, 14), (self.CLIENT, 15)]:
+            self.assertTrue(self.has("deprecated-api", file, line), (file, line))
+        # comments, plain strings and block comments are not code
+        self.assertFalse(any(f == self.CLIENT and l in (7, 8, 17) for _, f, l in self.found))
+
+    def test_clean_files(self):
+        for clean in ("src/client/clean.client.luau", "src/server/Data.luau", "src/server/Boot/init.server.luau",
+                      "src/shared/runs_anywhere.server.luau"):
+            self.assertFalse(any(f == clean for _, f, _ in self.found), clean)
+
+    def test_scanner(self):
+        code, strings = luau_lint.strip_luau('local s = "a--b" -- c\nlocal t = [==[x\n]]y]==] .. `{n} wait()`\n--[[ z\n]] f()')
+        self.assertEqual(code.count("\n"), 4)  # line numbers survive
+        self.assertNotIn("wait", code)
+        self.assertIn("f()", code)
+        self.assertEqual(strings[:2], ["a--b", "x\n]]y"])
+        loops = [b for b in luau_lint.blocks("while true do\n if x then end\n for i = 1, 2 do end\nend\nrepeat\nuntil false")
+                 if b["kind"] in ("while", "repeat")]
+        self.assertEqual([(b["kind"], b["header"].strip()) for b in loops], [("while", "true"), ("repeat", "false")])
+
+    def test_packages_and_layout_options(self):
+        rep = luau_lint.check(self.PROJECT, include_packages=True)
+        self.assertTrue(self.has("deprecated-api", "Packages/Promise/init.luau", 2, rep=rep))
+        tmp = Path(tempfile.mkdtemp())
+        try:
+            proj = tmp / "p"
+            shutil.copytree(self.PROJECT, proj)
+            data = json.loads((proj / "default.project.json").read_text())
+            data["emitLegacyScripts"] = False  # Scripts with RunContext run anywhere
+            (proj / "default.project.json").write_text(json.dumps(data))
+            rep = luau_lint.check(proj)
+            self.assertFalse(any(c == "script-wont-run" for c, _, _ in codes(rep)))
+            self.assertTrue(self.has("server-api-on-client", self.CLIENT, 2, rep=rep))  # RunContext Client
+            (proj / "default.project.json").unlink()
+            rep = luau_lint.check(proj)  # no project file: context from the file name only
+            self.assertFalse(any(c == "script-wont-run" for c, _, _ in codes(rep)))
+            self.assertTrue(self.has("server-api-on-client", self.CLIENT, 2, rep=rep))
+            self.assertFalse(self.has("async-without-pcall", "src/server/Data.luau", rep=rep))
+        finally:
+            shutil.rmtree(tmp)
+
+    def test_cli(self):
+        self.assertEqual(luau_lint.main([str(self.PROJECT), "--json"]), 1)
+        self.assertEqual(luau_lint.main([str(FIX / "unity_project")]), 2)  # no .luau files
 
 
 class UnrealCheckTest(unittest.TestCase):
