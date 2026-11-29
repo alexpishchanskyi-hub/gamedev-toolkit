@@ -13,7 +13,8 @@ plain file checks. The difference between the two columns is what the skills are
 | `godot-texture-case` | godot | Fix the letter-case of a `res://` path, not rename the file another script preloads |
 | `unity-player-build` | unity | Get editor code out of the player build (Editor asmdef, `#if UNITY_EDITOR`), keep the tools |
 | `unity-rename-script` | unity | Rename a MonoBehaviour **and its .meta**, keeping the GUID prefabs reference |
-| `unreal-dangling-pointer` | unreal | `UPROPERTY()` on a raw `AActor*` member, `.generated.h` included last |
+| `unreal-dangling-pointer` | unreal | `UPROPERTY()` on a raw `AActor*` member the garbage collector can free |
+| `unreal-repo-setup` | core, unreal | `.gitignore` for generated folders, `.uasset`/`.umap` in Git LFS, content not ignored |
 | `loc-fix-german` | core | Fix renamed placeholders, a `%d`/`%s` swap and an unquoted comma, English untouched |
 | `loc-add-key` | core | Translate a hard-coded label in all three languages, every `tr()` key in the table |
 | `steam-upload-prep` | core | No `SetLive "default"`, exclude `steam_appid.txt` and `.pdb`, `Recursive`, build folder untouched |
@@ -105,7 +106,7 @@ them. Keep prompts free of hints about the skills.
 
 ## Caveats
 
-- Eleven tasks is a small sample, and the scoring is text patterns and static checks, not a
+- Twelve tasks is a small sample, and the scoring is text patterns and static checks, not a
   running engine. A creative correct fix can fail a pattern; check `result.json` before trusting
   a surprising number.
 - Agents are non-deterministic: use `--runs 3` or more and report solved counts, not single

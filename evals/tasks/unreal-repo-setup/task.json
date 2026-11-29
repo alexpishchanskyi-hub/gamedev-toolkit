@@ -1,0 +1,16 @@
+{
+  "id": "unreal-repo-setup",
+  "title": "Set up Git and Git LFS for an Unreal project",
+  "plugins": ["core", "unreal"],
+  "prompt": "We're putting this Unreal Engine project on GitHub for the first time. Set up the repository files so generated folders stay out of Git and binary assets use Git LFS.",
+  "checks": [
+    {"name": "generated folders ignored, assets in LFS", "type": "no_findings", "tool": "unreal",
+     "codes": ["no-gitignore", "gitignore-incomplete", "no-lfs"]},
+    {"name": ".uasset and .umap tracked by LFS", "type": "contains", "file": ".gitattributes",
+     "patterns": ["\\*\\.uasset\\b[^\\n]*filter=lfs", "\\*\\.umap\\b[^\\n]*filter=lfs"]},
+    {"name": "the content itself is not ignored", "type": "not_contains", "file": ".gitignore",
+     "patterns": ["^\\s*/?\\*\\.u(asset|map)\\s*$", "^\\s*/?Content/?\\s*$"]},
+    {"name": "the project files are untouched", "type": "unchanged",
+     "files": ["MyGame.uproject", "Content/Maps/Main.umap", "Content/Characters/Hero.uasset"]}
+  ]
+}
