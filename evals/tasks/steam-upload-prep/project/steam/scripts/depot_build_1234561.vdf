@@ -1,0 +1,9 @@
+"DepotBuildConfig"
+{
+	"DepotID" "1234561"
+	"FileMapping"
+	{
+		"LocalPath" "*"
+		"DepotPath" "."
+	}
+}

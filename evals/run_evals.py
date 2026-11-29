@@ -127,7 +127,8 @@ def csv_column(text: str, column: str) -> dict[str, str]:
     if not rows or column not in rows[0]:
         return {}
     i = rows[0].index(column)
-    return {r[0]: r[i] for r in rows[1:] if r and len(r) > i}
+    # rows with the wrong cell count were broken to begin with; fixing them isn't "changing" them
+    return {r[0]: r[i] for r in rows[1:] if len(r) == len(rows[0])}
 
 
 def evaluate(check: dict, project: Path, original: Path) -> tuple[bool, str]:
