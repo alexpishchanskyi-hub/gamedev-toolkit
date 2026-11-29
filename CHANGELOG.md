@@ -4,10 +4,17 @@ All notable changes to this project are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); each plugin carries its own version in
 `plugin.json`.
 
-## [Unreleased]
+## [0.4.0] - 2026-11-29
+
+An eval harness with 17 tasks and published results, inline PR annotations from the Godot
+linter, and checker fixes. godot moves to 0.2.0, core and unity to 0.2.1.
 
 ### Added
-- The Godot linter can emit GitHub Actions annotations with `--format github`. The headless CI template uses this format.
+- **godot** 0.2.0: the Godot linter can emit GitHub Actions annotations with
+  `--format github`. The headless CI template uses this format.
+- **godot** 0.2.0: the Godot linter flags Godot 3 named color constants (`Color.red`,
+  `Color.palegreen`) and reports their Godot 4 names (`Color.RED`, `Color.PALE_GREEN`).
+  `godot4-gdscript` lists the rename.
 - `evals/`: an eval runner (`run_evals.py`) and 12 tasks across Godot, Unity, Unreal,
   localization, Steam and Roblox. Each task is run by an agent with and without the skills
   and scored by the toolkit's checkers. By default it uses headless Claude Code, isolated from
