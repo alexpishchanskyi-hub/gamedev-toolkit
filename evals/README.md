@@ -49,28 +49,58 @@ Don't edit the generated `project/` or `solution/` folders by hand.
 
 ## Results
 
-**Pilot, 2026-11-29: Claude Code 2.1.316, Sonnet, 1 run per task and condition.** This is
-not yet a published result (that needs 3+ runs per task), but it's clear enough to report:
+**2026-11-29: Claude Code 2.1.332, all 17 tasks, 3 runs per task and condition.** Two
+models, `claude-sonnet-5-5` and `claude-haiku-5-5`, at default effort with a $2 budget per run:
+204 runs in all. The per-task tables are in [`published/`](published/)
+([Sonnet](published/2026-11-29-sonnet.md), [Haiku](published/2026-11-29-haiku.md)).
 
-| | Without skills | With skills |
-| --- | --- | --- |
-| Tasks solved | 12/12 | 12/12 |
-| Runs that loaded a skill | 0/12 | 8/12 |
-| Runs that ran a checker script | 0/12 | 7/12 |
-| Cost (12 runs) | $0.83 | $0.86 |
+| | Sonnet without | Sonnet with | Haiku without | Haiku with |
+| --- | --- | --- | --- | --- |
+| Solved, all 17 tasks | 51/51 | 51/51 | 46/51 | 48/51 |
+| Solved, 5 find-the-problem tasks | 15/15 | 15/15 | 13/15 | 13/15 |
+| Solved, 2 Steam tasks | 6/6 | 6/6 | **1/6** | **5/6** |
+| Runs that loaded a skill | 0/51 | 40/51 | 0/51 | 22/51 |
+| Runs that ran a checker script | 0/51 | 37/51 | 0/51 | 16/51 |
+| Cost (51 runs) | $4.65 | $5.25 | $0.33 | $0.35 |
 
-- **These tasks are too easy for Sonnet to show a difference.** Each prompt names the
-  problem or the file, and the problems are well known, so the model fixes them from what it
-  already knows.
-- **The skills were really used, and cost almost nothing extra.** For example, in
-  `unity-player-build` the agent loaded `unity-asmdef-graph` and ran `asmdef_graph.py` before
-  and after its fix.
-- **Next:** a pilot on the [find-the-problem tasks](#find-the-problem-tasks), and runs with a
-  smaller model.
+- **Sonnet solves every task either way.** That includes the find-the-problem tasks, where it
+  found the one bad path or GUID among 87-114 files from what it already knows. With the
+  skills available, it loaded one in 40 of 51 runs and usually ran the checker too, for 13%
+  more cost. So for Sonnet the skills add a verification step, not solved tasks.
+- **Haiku is where the skills made a difference, and only on Steam.** Without the skill it
+  left `SetLive "default"` in the app build (the build goes live to every player on upload)
+  in all three `steam-upload-prep` runs, and shipped `_DoNotShip` folders or logs in two of
+  three `steam-patch-upload` runs. Every Haiku run that loaded `steam-release-checklist`
+  solved its task. The one "with" run that didn't load it made the same `SetLive` mistake.
+  At 6 runs a side, 5/6 vs 1/6 is suggestive (Fisher's exact test, two-sided p = 0.08), not
+  proven.
+- **Haiku with skills lost two runs that the other side solved.** In `loc-playtest-strings` it
+  missed a placeholder mismatch after trying to Glob the skill folder, which the sandbox
+  refuses. In `roblox-publish-review` it fixed the loop, then also rewrote working late-join
+  code, which the task counts as an unrequested edit. With 3 runs per task, a difference
+  of one run is noise.
+- **Haiku used the skills about half as often** (22 of 51 runs, against 40 for Sonnet).
+- **What this suggests:** the skills help most where the right answer depends on a rule that
+  isn't common knowledge (Steam's `SetLive` and depot exclusions) and the model is smaller.
+  Next: more tasks built around rules like that, and more Haiku runs to tighten the Steam
+  result.
 
-An earlier pilot the same day was void. The runner left the Skill tool out of `--tools`, so
-"with skills" agents couldn't load the skills, and it refused chained shell commands. Both
-are fixed, and the summary now warns about refused commands.
+How the numbers were checked. A one-run smoke test came first, and it showed that the
+Godot and Roblox find-the-problem projects had real bugs in their "clean" files: exits that
+missed the player's collision layer, a Continue button that loaded a missing level, and a
+DataStore load failure that would overwrite saves. Agents fixed those bugs correctly, and
+the check then failed them for touching files that weren't broken. The generator was fixed
+before the full run. After the run, six Unreal "failures" turned out to be a correct
+`TWeakObjectPtr` fix that the check didn't accept. The check was widened and every run
+rescored with `run_evals.py rescore`, so the table uses the final checks. Three Sonnet runs
+also waited about 9 minutes after answering, for a hung command that Claude Code had moved
+to the background, so wall time isn't reported. `result.json` now records the agent's active
+time as `agent_seconds`.
+
+**Earlier pilot, same day:** Claude Code 2.1.316 with Sonnet, 1 run per task, on the first 12
+tasks. Both conditions solved 12/12, and skills were loaded in 8 of 12 runs at about the same
+cost. Before that, one pilot was void: the runner left the Skill tool out of `--tools`, and it
+refused chained shell commands. Both are fixed, and the summary warns about refused commands.
 
 ## Running
 
@@ -79,6 +109,7 @@ python evals/run_evals.py list
 python evals/run_evals.py check                         # free: verifies every task's scoring
 python evals/run_evals.py run --model sonnet --runs 3   # both conditions, all tasks
 python evals/run_evals.py run --tasks roblox-shop-remote --conditions with --runs 1
+python evals/run_evals.py rescore evals/results/<timestamp>  # free: re-score saved runs with the current checks
 ```
 
 `run` uses the `claude` CLI, which must be signed in (run `claude` once and log in) or have
@@ -90,6 +121,10 @@ Results go to `evals/results/<timestamp>/` (git-ignored):
 
 - `summary.md` / `summary.json`: solved count and average check score per task and condition, plus cost
 - `<task>/<condition>-<n>/`: the agent's final project, its output (`agent_stdout.txt`) and `result.json` with every check
+
+If a check turns out to be wrong after a run, fix it and use `rescore` instead of paying for
+the runs again. It scores each saved project with the current checks, re-reads the agent's
+output and rewrites the summary, which then says when it was rescored.
 
 ### Isolation
 
