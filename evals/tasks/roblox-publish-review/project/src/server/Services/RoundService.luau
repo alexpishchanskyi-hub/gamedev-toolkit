@@ -13,9 +13,11 @@ local RoundService = {
 
 local lobby = workspace:WaitForChild("Lobby")
 local arena = workspace:WaitForChild("Arena")
+local currentEndsAt = 0
 
 local function broadcast(state: string, endsAt: number)
 	RoundService.state = state
+	currentEndsAt = endsAt
 	Remotes.RoundState:FireAllClients(state, endsAt)
 end
 
@@ -46,6 +48,10 @@ local function runRound()
 end
 
 function RoundService.Start()
+	-- Late joiners get the current state instead of waiting for the next change.
+	Players.PlayerAdded:Connect(function(player)
+		Remotes.RoundState:FireClient(player, RoundService.state, currentEndsAt)
+	end)
 	task.spawn(function()
 		while true do
 			runRound()

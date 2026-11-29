@@ -193,6 +193,20 @@ class EvalTasksTest(unittest.TestCase):
             edit(p / win_depot, "*_BurstDebugInformation_DoNotShip/*", "*_DoNotShip*")
         self.assertTrue(solved_then("steam-patch-upload", wildcard_folder)["solved"])
 
+        # --- unreal-dangling-pointer
+        header = "Source/MyGame/Public/EnemyBase.h"
+
+        # a TWeakObjectPtr needs no UPROPERTY: it reads as null once the target is gone
+        def weak_pointer(p):
+            edit(p / header, "UPROPERTY()\n\tTObjectPtr<AActor> Target;", "TWeakObjectPtr<AActor> Target;")
+        self.assertTrue(solved_then("unreal-dangling-pointer", weak_pointer)["solved"])
+
+        # a TObjectPtr without UPROPERTY is still invisible to the garbage collector
+        def bare_object_ptr(p):
+            edit(p / header, "UPROPERTY()\n\tTObjectPtr<AActor> Target;", "TObjectPtr<AActor> Target;")
+        self.assertIn("Target is a UPROPERTY or a weak pointer",
+                      failed(solved_then("unreal-dangling-pointer", bare_object_ptr)))
+
         # renaming the texture file instead of fixing the reference breaks hud.gd's preload
         def rename_texture(p):
             (p / "main.tscn").write_text((p / "main.tscn").read_text().replace("res://art/hero.png", "res://art/Hero.png"))
@@ -236,6 +250,13 @@ class EvalTasksTest(unittest.TestCase):
         self.assertEqual(meta["skills_used"], ["roblox:roblox-luau-lint"])
         self.assertEqual((meta["bash_commands"], meta["checker_runs"], meta["permission_denials"]), (2, 1, 1))
         self.assertEqual((meta["total_cost_usd"], meta["num_turns"]), (0.12, 7))
+        # a late background-task notification adds a second result: turns and time add up, cost is cumulative
+        late = events + [{"type": "result", "subtype": "success", "total_cost_usd": 0.13, "num_turns": 1,
+                          "duration_ms": 3500, "permission_denials": []}]
+        late[-2] = {**late[-2], "duration_ms": 190000}
+        meta = run_evals.parse_agent_output("\n".join(json.dumps(e) for e in late))
+        self.assertEqual((meta["total_cost_usd"], meta["num_turns"], meta["agent_seconds"]), (0.13, 8, 193.5))
+        self.assertEqual(meta["permission_denials"], 1)
         single = run_evals.parse_agent_output(json.dumps({"result": "done", "total_cost_usd": 0.0, "num_turns": 1}))
         self.assertEqual((single["num_turns"], single["skills_used"]), (1, []))
 
@@ -291,6 +312,23 @@ class EvalRunTest(unittest.TestCase):
         # the copied skills are removed from the saved project only when they live in .claude
         self.assertTrue((self.tmp / "godot-texture-case" / "with-1" / "project" / ".agents" / "skills"
                          / "godot-project-lint" / "SKILL.md").is_file())
+
+    def test_rescore(self):
+        """rescore applies the current checks to saved runs and rewrites the summary."""
+        self.run_fake("--conditions", "with")
+        summary_file = self.tmp / "summary.json"
+        result_file = self.tmp / "godot-texture-case" / "with-1" / "result.json"
+        summary = json.loads(summary_file.read_text(encoding="utf-8"))
+        for r in summary["results"]:  # pretend an older, too-strict check failed this run
+            if (r["task"], r["run"]) == ("godot-texture-case", 1):
+                r.update(solved=False, score=0.0)
+        summary_file.write_text(json.dumps(summary), encoding="utf-8")
+        self.assertEqual(run_evals.main(["rescore", str(self.tmp)]), 0)
+        summary = json.loads(summary_file.read_text(encoding="utf-8"))
+        self.assertEqual(summary["totals"]["with"]["solved"], 4)
+        self.assertIn("rescored", summary)
+        self.assertTrue(json.loads(result_file.read_text(encoding="utf-8"))["solved"])
+        self.assertIn("rescored", (self.tmp / "summary.md").read_text(encoding="utf-8"))
 
     def test_list_and_check_commands(self):
         self.assertEqual(run_evals.main(["list"]), 0)

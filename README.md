@@ -142,9 +142,9 @@ Every skill is checked in CI on Linux, Windows and macOS:
   translation files. Each checker must find every one and report nothing on the clean files.
 - The Blender audit and all four export presets run against a real Blender in CI.
 - [`evals/`](evals/) measures whether the skills help: 17 realistic tasks, each run by an agent
-  with and without the skills and scored by these checkers. In the first pilot (Sonnet) both
-  conditions solved the first 12, so 5 newer tasks make the agent find the problem in a bigger
-  project. CI verifies every task's
+  with and without the skills and scored by these checkers. In the published run (3 runs per
+  task), Sonnet solved all 17 either way. Haiku solved 46/51 without the skills and 48/51 with
+  them, and the gap is on the Steam tasks (1/6 without, 5/6 with). CI verifies every task's
   scoring (the broken project fails, a known-good fix passes, plausible wrong fixes fail)
   without spending tokens.
 
@@ -162,7 +162,7 @@ Every skill is checked in CI on Linux, Windows and macOS:
 - [ ] Bevy, Defold, Phaser, MonoGame plugins
 - [x] Eval runner and 12 with/without-skill tasks ([`evals/`](evals/)), first pilot run
 - [x] Harder eval tasks where the problem isn't named in the prompt
-- [ ] Published eval results (3+ runs per task, model and agent version named)
+- [x] Published eval results: 3 runs per task, Sonnet and Haiku ([`evals/`](evals/#results))
 
 Ideas and requests: open an issue. Skills that help most people come first.
 

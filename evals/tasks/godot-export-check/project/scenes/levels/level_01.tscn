@@ -63,6 +63,8 @@ position = Vector2(552, 288)
 text = "Jump with Space. Stomp on slimes to clear the way."
 
 [node name="Exit" type="Area2D" parent="."]
+collision_layer = 0
+collision_mask = 2
 position = Vector2(1272, 280)
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Exit"]

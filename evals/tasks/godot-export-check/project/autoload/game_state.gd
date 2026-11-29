@@ -6,6 +6,7 @@ signal level_completed(level_id: int)
 
 const MAX_HEALTH := 5
 const MAX_OIL := 100.0
+const LEVEL_COUNT := 8
 
 var coins := 0
 var health := MAX_HEALTH
@@ -39,7 +40,7 @@ func burn_oil(amount: float) -> void:
 
 
 func complete_level() -> void:
-	unlocked_levels = max(unlocked_levels, current_level + 1)
+	unlocked_levels = mini(max(unlocked_levels, current_level + 1), LEVEL_COUNT)
 	level_completed.emit(current_level)
 	SaveSystem.save_game()
 

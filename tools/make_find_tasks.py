@@ -67,9 +67,11 @@ def tiny_png() -> bytes:
     """A valid 1x1 PNG."""
     def chunk(kind: bytes, data: bytes) -> bytes:
         return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
-    raw = b"\x00\xff\xff\xff\xff"
+    # zlib.compress(b"\x00\xff\xff\xff\xff") from stock zlib, hard-coded because builds that use
+    # zlib-ng (Python 3.14 on Windows) compress it differently and the output must not change.
+    idat = bytes.fromhex("789c63f80f040009fb03fd")
     return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 6, 0, 0, 0))
-            + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
+            + chunk(b"IDAT", idat) + chunk(b"IEND", b""))
 
 
 def tiny_wav() -> bytes:
@@ -191,7 +193,8 @@ def godot_level(n: int, wrong_case: bool = False) -> str:
         extra = [f'text = "{SIGN_TEXT[n]}"'] if kind == "sign" else []
         s.node(f'name="{kind.capitalize()}" parent="." instance={scenes[kind]}',
                f"position = Vector2({rng.randrange(96, 1100, 8)}, 288)", *extra)
-    s.node('name="Exit" type="Area2D" parent="."', "position = Vector2(1272, 280)")
+    s.node('name="Exit" type="Area2D" parent="."', "collision_layer = 0", "collision_mask = 2",
+           "position = Vector2(1272, 280)")
     s.node('name="CollisionShape2D" type="CollisionShape2D" parent="Exit"', f"shape = {exit_shape}")
     s.node(f'name="Hud" parent="." instance={hud}')
     s.node(f'name="PauseMenu" parent="." instance={pause}')
@@ -333,6 +336,7 @@ def godot_project(wrong_case: bool) -> Tree:
 
         const MAX_HEALTH := 5
         const MAX_OIL := 100.0
+        const LEVEL_COUNT := 8
 
         var coins := 0
         var health := MAX_HEALTH
@@ -366,7 +370,7 @@ def godot_project(wrong_case: bool) -> Tree:
 
 
         func complete_level() -> void:
-            unlocked_levels = max(unlocked_levels, current_level + 1)
+            unlocked_levels = mini(max(unlocked_levels, current_level + 1), LEVEL_COUNT)
             level_completed.emit(current_level)
             SaveSystem.save_game()
 
@@ -2151,6 +2155,9 @@ ROBLOX = {
 
         local store = DataStoreService:GetDataStore(Config.DATASTORE_NAME)
         local sessions = {}
+        local pendingSaves = 0
+
+        local LOAD_ATTEMPTS = 3
 
         local DataService = {
             Loaded = Signal.new(),
@@ -2161,12 +2168,23 @@ ROBLOX = {
         end
 
         local function loadPlayer(player: Player)
-            local ok, data = pcall(function()
-                return store:GetAsync(keyFor(player))
-            end)
-            if not ok then
+            local ok, data
+            for attempt = 1, LOAD_ATTEMPTS do
+                ok, data = pcall(function()
+                    return store:GetAsync(keyFor(player))
+                end)
+                if ok then
+                    break
+                end
                 warn("Could not load data for", player.Name, data)
-                data = nil
+                if attempt < LOAD_ATTEMPTS then
+                    task.wait(2 ^ attempt)
+                end
+            end
+            if not ok then
+                -- Never start a session from defaults: saving it would overwrite the real data.
+                player:Kick("Your data could not be loaded. Please rejoin in a moment.")
+                return
             end
             data = data or { coins = Config.STARTING_COINS, owned = {} }
             if not player.Parent then
@@ -2189,9 +2207,11 @@ ROBLOX = {
             if not data then
                 return
             end
+            pendingSaves += 1
             local ok, err = pcall(function()
                 store:SetAsync(keyFor(player), data)
             end)
+            pendingSaves -= 1
             if not ok then
                 warn("Could not save data for", player.Name, err)
             end
@@ -2223,7 +2243,10 @@ ROBLOX = {
                 for _, player in Players:GetPlayers() do
                     task.spawn(savePlayer, player)
                 end
-                task.wait(3)
+                -- Also waits for saves started by PlayerRemoving. Roblox stops this after 30 seconds.
+                while pendingSaves > 0 do
+                    task.wait()
+                end
             end)
             task.spawn(function()
                 while true do
@@ -2253,9 +2276,11 @@ ROBLOX = {
 
         local lobby = workspace:WaitForChild("Lobby")
         local arena = workspace:WaitForChild("Arena")
+        local currentEndsAt = 0
 
         local function broadcast(state: string, endsAt: number)
             RoundService.state = state
+            currentEndsAt = endsAt
             Remotes.RoundState:FireAllClients(state, endsAt)
         end
 
@@ -2286,6 +2311,10 @@ ROBLOX = {
         end
 
         function RoundService.Start()
+            -- Late joiners get the current state instead of waiting for the next change.
+            Players.PlayerAdded:Connect(function(player)
+                Remotes.RoundState:FireClient(player, RoundService.state, currentEndsAt)
+            end)
             task.spawn(function()
                 while true do
                     runRound()
