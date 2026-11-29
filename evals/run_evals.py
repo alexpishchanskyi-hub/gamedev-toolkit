@@ -309,10 +309,16 @@ def parse_agent_output(text: str) -> dict:
                     if re.search(r"scripts[/\\][\w-]+\.py", str(args.get("command", ""))):
                         meta["checker_runs"] += 1
         if ev.get("type") == "result" or ("type" not in ev and "total_cost_usd" in ev):
-            for k in ("total_cost_usd", "num_turns", "is_error", "subtype"):
+            # A background task that finishes after the answer starts another turn and another
+            # result event. Cost is cumulative; turns, denials and active time add up.
+            for k in ("total_cost_usd", "is_error", "subtype"):
                 if k in ev:
                     meta[k] = ev[k]
-            meta["permission_denials"] = len(ev.get("permission_denials") or [])
+            if "num_turns" in ev:
+                meta["num_turns"] = meta.get("num_turns", 0) + ev["num_turns"]
+            if "duration_ms" in ev:
+                meta["agent_seconds"] = round(meta.get("agent_seconds", 0) + ev["duration_ms"] / 1000, 1)
+            meta["permission_denials"] += len(ev.get("permission_denials") or [])
     return meta
 
 
@@ -490,7 +496,9 @@ def rescore(out: Path) -> str:
     results = []
     for r in saved["results"]:
         work = out / r["task"] / f"{r['condition']}-{r['run']}"
-        r = {**r, **score(tasks[r["task"]], work / "project")}
+        stdout = work / "agent_stdout.txt"
+        meta = parse_agent_output(stdout.read_text(encoding="utf-8")) if stdout.is_file() else {}
+        r = {**r, **meta, **score(tasks[r["task"]], work / "project")}
         (work / "result.json").write_text(json.dumps(r, indent=1), encoding="utf-8")
         results.append(r)
     meta = {k: v for k, v in saved.items() if k not in ("tasks", "totals", "results")}

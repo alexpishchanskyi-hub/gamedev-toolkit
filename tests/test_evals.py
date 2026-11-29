@@ -250,6 +250,13 @@ class EvalTasksTest(unittest.TestCase):
         self.assertEqual(meta["skills_used"], ["roblox:roblox-luau-lint"])
         self.assertEqual((meta["bash_commands"], meta["checker_runs"], meta["permission_denials"]), (2, 1, 1))
         self.assertEqual((meta["total_cost_usd"], meta["num_turns"]), (0.12, 7))
+        # a late background-task notification adds a second result: turns and time add up, cost is cumulative
+        late = events + [{"type": "result", "subtype": "success", "total_cost_usd": 0.13, "num_turns": 1,
+                          "duration_ms": 3500, "permission_denials": []}]
+        late[-2] = {**late[-2], "duration_ms": 190000}
+        meta = run_evals.parse_agent_output("\n".join(json.dumps(e) for e in late))
+        self.assertEqual((meta["total_cost_usd"], meta["num_turns"], meta["agent_seconds"]), (0.13, 8, 193.5))
+        self.assertEqual(meta["permission_denials"], 1)
         single = run_evals.parse_agent_output(json.dumps({"result": "done", "total_cost_usd": 0.0, "num_turns": 1}))
         self.assertEqual((single["num_turns"], single["skills_used"]), (1, []))
 
