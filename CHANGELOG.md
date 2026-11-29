@@ -4,6 +4,15 @@ All notable changes to this project are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); each plugin carries its own version in
 `plugin.json`.
 
+## [Unreleased]
+
+### Added
+- `evals/`: an eval runner (`run_evals.py`) and 11 tasks across Godot, Unity, Unreal,
+  localization, Steam and Roblox. Each task is run by an agent with and without the skills
+  and scored by the toolkit's checkers. By default it uses headless Claude Code, isolated from
+  your settings, plugins and MCP servers, with a per-run budget cap. `check` verifies every
+  task's scoring for free, and the unit tests run it in CI with a fake agent.
+
 ## [0.3.0] - 2026-11-29
 
 A new Roblox plugin with two skills: 17 skills in 6 plugins. The roblox plugin starts at 0.1.0.
