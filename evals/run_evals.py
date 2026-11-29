@@ -47,6 +47,7 @@ CHECKERS = {
     "loc": "plugins/core/skills/game-localization/scripts/loc_check.py",
     "steam": "plugins/core/skills/steam-release-checklist/scripts/steam_check.py",
     "luau": "plugins/roblox/skills/roblox-luau-lint/scripts/luau_lint.py",
+    "csharp": "plugins/unity/skills/unity-csharp/scripts/unity_csharp_lint.py",
 }
 _modules: dict[str, object] = {}
 
@@ -63,7 +64,7 @@ def checker(name: str):
 
 def run_checker(tool: str, project: Path, args: dict) -> list[dict]:
     m = checker(tool)
-    if tool == "godot":
+    if tool in ("godot", "csharp"):
         rep = m.lint_project(project)
     elif tool == "loc":
         rep = m.check([project / p for p in args.get("paths", ["."])],
@@ -216,6 +217,14 @@ def evaluate(check: dict, project: Path, original: Path) -> tuple[bool, str]:
         shipped = steam_shipped(project, check["scripts"])
         missing = [f for f in check["files"] if (project / f).resolve() not in shipped]
         return not missing, f"no depot uploads: {', '.join(missing[:5])}" if missing else ""
+    if kind == "any_of":  # more than one correct fix, e.g. new API or a project setting
+        details = []
+        for sub in check["checks"]:
+            ok, detail = evaluate(sub, project, original)
+            if ok:
+                return True, ""
+            details.append(detail)
+        return False, " / ".join(d for d in details if d)
     raise ValueError(f"unknown check type {kind!r}")
 
 
@@ -296,7 +305,12 @@ def parse_agent_output(text: str) -> dict:
             pass
     for ev in events:
         if ev.get("type") == "assistant":
-            for block in (ev.get("message") or {}).get("content") or []:
+            msg = ev.get("message") or {}
+            for block in msg.get("content") or []:
+                if msg.get("model") == "<synthetic>" and block.get("type") == "text" and not meta.get("void"):
+                    # Claude Code answers with a synthetic message when it never reached the model
+                    if re.search(r"(?i)not logged in|/login|invalid api key|credit balance", block.get("text", "")):
+                        meta["void"] = block["text"].strip()[:200]
                 if block.get("type") != "tool_use":
                     continue
                 name, args = block.get("name"), block.get("input") or {}
@@ -319,6 +333,8 @@ def parse_agent_output(text: str) -> dict:
             if "duration_ms" in ev:
                 meta["agent_seconds"] = round(meta.get("agent_seconds", 0) + ev["duration_ms"] / 1000, 1)
             meta["permission_denials"] += len(ev.get("permission_denials") or [])
+            if ev.get("terminal_reason") == "api_error" and not meta.get("num_turns") and not meta.get("void"):
+                meta["void"] = "API error before the first turn"
     return meta
 
 
@@ -373,6 +389,8 @@ def run_one(task: dict, condition: str, n: int, out: Path, a) -> dict:
         notes.append("skills: " + ", ".join(meta["skills_used"]))
     if meta["permission_denials"]:
         notes.append(f"{meta['permission_denials']} command(s) refused")
+    if meta.get("void"):
+        notes.append(f"VOID: {meta['void']}")
     print(f"  {task['id']:<28} {condition:<7} #{n}: {'SOLVED' if result['solved'] else 'failed'} "
           f"({result['score']:.0%}, {', '.join(notes)})", flush=True)
     return result
@@ -380,7 +398,7 @@ def run_one(task: dict, condition: str, n: int, out: Path, a) -> dict:
 
 def summarize(results: list[dict], tasks: list[dict], conditions: list[str]) -> tuple[dict, str]:
     rows, totals = [], {c: {"solved": 0, "runs": 0, "score": 0.0, "cost": 0.0, "skill_runs": 0,
-                            "checker_runs": 0, "refused_runs": 0} for c in conditions}
+                            "checker_runs": 0, "refused_runs": 0, "void_runs": 0} for c in conditions}
     for t in tasks:
         row = {"task": t["id"], "title": t["title"]}
         for c in conditions:
@@ -397,6 +415,7 @@ def summarize(results: list[dict], tasks: list[dict], conditions: list[str]) -> 
             tot["skill_runs"] += sum(bool(r.get("skills_used")) for r in rs)
             tot["checker_runs"] += sum(bool(r.get("checker_runs")) for r in rs)
             tot["refused_runs"] += sum(bool(r.get("permission_denials")) for r in rs)
+            tot["void_runs"] += sum(bool(r.get("void")) for r in rs)
         rows.append(row)
     for c in conditions:
         if totals[c]["runs"]:
@@ -418,6 +437,9 @@ def summarize(results: list[dict], tasks: list[dict], conditions: list[str]) -> 
         if t["refused_runs"]:
             lines.append(f"  - WARNING: commands were refused in {t['refused_runs']} run(s); those runs couldn't do "
                          "everything they tried. Check agent_stdout.txt.")
+        if t["void_runs"]:
+            lines.append(f"  - VOID: {t['void_runs']} run(s) never reached the model (not logged in, or an API error) "
+                         "and count as failed. Fix that and run again.")
     return {"tasks": rows, "totals": totals}, "\n".join(lines)
 
 
@@ -477,6 +499,11 @@ def main(argv=None) -> int:
     meta = {"date": stamp, "agent": agent, "runs": a.runs, "conditions": a.conditions}
     print()
     print(write_summary(out, results, tasks, meta))
+    void = sum(bool(r.get("void")) for r in results)
+    if void:
+        print(f"\nerror: {void} of {len(results)} runs never reached the model. Sign the claude CLI in "
+              "(run `claude`, then /login) or set ANTHROPIC_API_KEY.", file=sys.stderr)
+        return 1
     return 0
 
 

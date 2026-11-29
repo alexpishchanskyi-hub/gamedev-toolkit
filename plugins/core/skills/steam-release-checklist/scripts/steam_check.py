@@ -363,6 +363,28 @@ def check_app_script(path: Path, rel, findings: list[Finding]) -> tuple[dict, li
 
 # ---------------------------------------------------------------- shipped files
 
+def check_depot_overlap(depots: list[Depot], findings: list[Finding], rel) -> None:
+    """Depots of one app that upload the same local files: usually a depot script copied from another platform's
+    and still pointing at that platform's build. Shared content belongs in one depot that both platforms get."""
+    for i, a in enumerate(depots):
+        a_files = {f.resolve() for f in a.files.values()}
+        for b in depots[i + 1:]:
+            shared = a_files & {f.resolve() for f in b.files.values()}
+            if not shared:
+                continue
+            exe = sorted(f for f in shared if is_executable(f))
+            where = rel(Path(os.path.commonpath(list(shared))) if len(shared) > 1 else next(iter(shared)).parent)
+            if exe:
+                findings.append(Finding("error", "depots-share-files", b.script,
+                                        f"Depots {a.id} and {b.id} upload the same {len(shared)} files from {where}, including "
+                                        f"{rel(exe[0])}, so both ship one platform's build. Check ContentRoot and LocalPath "
+                                        f"in each depot's script.", None, b.id))
+            else:
+                findings.append(Finding("warning", "depots-share-files", b.script,
+                                        f"Depots {a.id} and {b.id} both upload {len(shared)} files from {where}. Players who "
+                                        "get both download them twice; put shared files in one depot instead.", None, b.id))
+
+
 def check_shipped(depots: list[Depot], findings: list[Finding], out_dirs: list[Path], rel) -> None:
     for d in depots:
         appid_files, debug, junk, dont_ship = [], [], [], set()
@@ -590,6 +612,7 @@ def check(scripts: list[Path], builds: list[Path] | None = None, assets: Path | 
     for s in app_scripts:
         info, ds = check_app_script(s, rel, findings)
         apps.append(info)
+        check_depot_overlap(ds, findings, rel)
         depots += ds
         tree = None
         try:

@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!129 &1
+PlayerSettings:
+  m_ObjectHideFlags: 0
+  serializedVersion: 28
+  productGUID: 4e1c6b0b7f2a4d5c9a3e8f1d2c3b4a59
+  AndroidProfiler: 0
+  defaultScreenOrientation: 4
+  companyName: Ironvale Games
+  productName: Ironvale
+  defaultCursor: {fileID: 0}
+  cursorHotspot: {x: 0, y: 0}
+  m_SplashScreenBackgroundColor: {r: 0.13, g: 0.17, b: 0.21, a: 1}
+  m_ShowUnitySplashScreen: 1
+  defaultScreenWidth: 1920
+  defaultScreenHeight: 1080
+  runInBackground: 1
+  fullscreenMode: 1
+  bundleVersion: 0.9.0
+  scriptingBackend:
+    Standalone: 1
+  apiCompatibilityLevelPerPlatform: {}
+  activeInputHandler: 1
+  gpuSkinning: 1
+  vsyncCount: 1

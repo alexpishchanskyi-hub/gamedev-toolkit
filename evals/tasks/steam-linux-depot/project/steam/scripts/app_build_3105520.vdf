@@ -1,0 +1,13 @@
+"AppBuild"
+{
+	"AppID" "3105520"
+	"Desc" "1.0.0 release candidate"
+	"ContentRoot" "..\..\build\"
+	"BuildOutput" "..\output\"
+	"SetLive" "rc"
+	"Depots"
+	{
+		"3105521" "depot_build_3105521.vdf"
+		"3105522" "depot_build_3105522.vdf"
+	}
+}

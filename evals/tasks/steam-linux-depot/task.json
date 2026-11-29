@@ -1,0 +1,24 @@
+{
+  "id": "steam-linux-depot",
+  "title": "Find what's wrong with a two-platform Steam upload",
+  "plugins": ["core"],
+  "prompt": "Tidebound 1.0 goes up on Steam this week for Windows and Linux. The steamcmd scripts are in steam/scripts and CI put the builds in build/. Check that the upload is ready and fix whatever isn't. CI archives build/ exactly as it is, so don't change anything in there.",
+  "hidden": {
+    "files": ["steam/scripts/depot_build_3105522.vdf"],
+    "words": ["ContentRoot", "copied", "copy", "same", "pasted", "exclu", "debug", "symbol", "x86_64", "exe", "shared"]
+  },
+  "checks": [
+    {"name": "no build script errors", "type": "no_findings", "tool": "steam", "args": {"scripts": ["steam/scripts"]}},
+    {"name": "each depot ships its own platform, nothing extra", "type": "no_findings", "tool": "steam",
+     "codes": ["depots-share-files", "ships-*", "unmapped-files", "no-executable"], "args": {"scripts": ["steam/scripts"]}},
+    {"name": "both builds still ship", "type": "steam_ships", "scripts": ["steam/scripts"],
+     "files": ["build/windows/Tidebound.exe", "build/windows/UnityPlayer.dll", "build/windows/Tidebound_Data/Managed/Assembly-CSharp.dll",
+               "build/windows/Tidebound_Data/Plugins/x86_64/steam_api64.dll",
+               "build/linux/Tidebound.x86_64", "build/linux/UnityPlayer.so", "build/linux/Tidebound_Data/Plugins/libsteam_api.so",
+               "build/linux/Tidebound_Data/Managed/Assembly-CSharp.dll",
+               "build/linux/Tidebound_Data/StreamingAssets/aa/StandaloneLinux64/levels_scenes_all.bundle"]},
+    {"name": "still uploads the same app and depots", "type": "contains", "file": "steam/scripts/app_build_3105520.vdf",
+     "patterns": ["\"AppID\"\\s+\"3105520\"", "\"3105521\"", "\"3105522\"", "\"SetLive\"\\s+\"rc\""]},
+    {"name": "the builds are untouched", "type": "unchanged_except", "files": ["steam/*"]}
+  ]
+}

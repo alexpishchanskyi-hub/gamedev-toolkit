@@ -1,0 +1,24 @@
+{
+  "id": "loc-polish-counters",
+  "title": "Find why Polish text reads wrong when every string is translated",
+  "plugins": ["core"],
+  "prompt": "Our Polish playtesters say a few lines in this Godot game read wrong, but our Polish translator checked every string and says the translations are fine. Find the cause and fix it, without changing the English text or the other languages.",
+  "hidden": {
+    "files": ["locale/pl.po"],
+    "words": ["plural", "nplurals", "Plural-Forms", "header", "number", "count", "coin", "second", "form", "ending",
+              "grammar", "msgstr", "gettext"]
+  },
+  "checks": [
+    {"name": "no translation errors", "type": "no_findings", "tool": "loc", "args": {"paths": ["locale"]}},
+    {"name": "Polish uses Polish plural rules", "type": "no_findings", "tool": "loc",
+     "codes": ["plural-forms-language", "plural-count", "no-plural-forms", "missing-translation", "fuzzy"],
+     "args": {"paths": ["locale"]}},
+    {"name": "the header picks the third form for 5-21, 25-31 ...", "type": "contains", "file": "locale/pl.po",
+     "patterns": ["^\"Plural-Forms:\\s*nplurals\\s*=\\s*3\\s*;", "n\\s*%\\s*10\\s*>=\\s*2", "n\\s*%\\s*100"]},
+    {"name": "the third forms are real Polish, not copies of the second", "type": "not_contains", "file": "locale/pl.po",
+     "patterns": ["^msgstr\\[1\\] (\".*\")\\s*\\nmsgstr\\[2\\] \\1\\s*$"]},
+    {"name": "5 coins and 5 seconds read right", "type": "contains", "file": "locale/pl.po",
+     "patterns": ["^msgstr\\[2\\] \"[^\"\\n]*\\bmonet\\b", "^msgstr\\[2\\] \"[^\"\\n]*\\bsekund\\b"]},
+    {"name": "only the Polish file changed", "type": "unchanged_except", "files": ["locale/pl.po"]}
+  ]
+}

@@ -207,6 +207,99 @@ class EvalTasksTest(unittest.TestCase):
         self.assertIn("Target is a UPROPERTY or a weak pointer",
                       failed(solved_then("unreal-dangling-pointer", bare_object_ptr)))
 
+        # --- unity-release-exceptions
+        pause, bar = "Assets/Scripts/UI/PauseMenu.cs", "Assets/Scripts/UI/WorldHealthBar.cs"
+        settings = "ProjectSettings/ProjectSettings.asset"
+
+        # compiling the legacy call out silences the linter, and the pause menu never opens
+        def guard_legacy_input(p):
+            edit(p / pause, "if (Input.GetKeyDown(KeyCode.Escape)) Toggle();",
+                 "#if ENABLE_LEGACY_INPUT_MANAGER\n            if (Input.GetKeyDown(KeyCode.Escape)) Toggle();\n#endif")
+        result = started_then("unity-release-exceptions", guard_legacy_input)
+        self.assertIn("the pause menu still opens with the Input System", failed(result))
+        self.assertNotIn("no C# errors for this project's settings", failed(result))
+
+        # deleting the input check removes the exception and the pause menu
+        def delete_pause_input(p):
+            edit(p / pause, "if (Input.GetKeyDown(KeyCode.Escape)) Toggle();", "")
+        self.assertIn("the pause menu still opens with the Input System",
+                      failed(started_then("unity-release-exceptions", delete_pause_input)))
+
+        # Active Input Handling = Both is the other fix the linter names; with the bar fixed, that's solved
+        def input_both(p):
+            edit(p / settings, "activeInputHandler: 1", "activeInputHandler: 2")
+            fixed = tasks["unity-release-exceptions"]["dir"] / "solution" / bar
+            (p / bar).write_bytes(fixed.read_bytes())
+        self.assertTrue(started_then("unity-release-exceptions", input_both)["solved"])
+
+        # the bar that stops following its enemy no longer throws, and no longer works
+        def stop_following(p):
+            edit(p / bar, "transform.position = (target?.position ?? transform.position) + offset;", "")
+        self.assertIn("the health bar still follows its enemy", failed(started_then("unity-release-exceptions", stop_following)))
+
+        # Unity's bool conversion is a correct null check too
+        def implicit_bool(p):
+            edit(p / bar, "if (target != null)", "if (target)")
+        self.assertTrue(solved_then("unity-release-exceptions", implicit_bool)["solved"])
+
+        # --- unreal-gc-crash
+        weapon_h, weapon_cpp = "Source/Emberfall/Public/Combat/WeaponBase.h", "Source/Emberfall/Private/Combat/WeaponBase.cpp"
+        fixed_member = "UPROPERTY(Transient)\n\tTObjectPtr<UDamageModel> DamageModel;"
+
+        # a weak pointer doesn't keep the weapon's own object alive: it is still collected
+        def weak_damage_model(p):
+            edit(p / weapon_h, fixed_member, "TWeakObjectPtr<UDamageModel> DamageModel;")
+        self.assertIn("the weapon keeps its damage model alive", failed(solved_then("unreal-gc-crash", weak_damage_model)))
+
+        # AddToRoot keeps it alive by hand, leaks it, and leaves the raw member
+        def add_to_root(p):
+            edit(p / weapon_cpp, "DamageModel = NewObject<UDamageModel>(this, DamageModelClass);",
+                 "DamageModel = NewObject<UDamageModel>(this, DamageModelClass);\n\tDamageModel->AddToRoot();")
+        self.assertIn("no raw UObject pointer members", failed(started_then("unreal-gc-crash", add_to_root)))
+
+        # a raw pointer with UPROPERTY() is tracked too
+        def uproperty_raw(p):
+            edit(p / weapon_h, fixed_member, "UPROPERTY()\n\tUDamageModel* DamageModel = nullptr;")
+        self.assertTrue(solved_then("unreal-gc-crash", uproperty_raw)["solved"])
+
+        # --- loc-polish-counters
+        pl = "locale/pl.po"
+
+        # the right header without the third forms: every plural entry now has too few
+        def header_only(p):
+            edit(p / pl, "nplurals=2; plural=(n != 1);",
+                 "nplurals=3; plural=(n==1 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);")
+        self.assertIn("Polish uses Polish plural rules", failed(started_then("loc-polish-counters", header_only)))
+
+        # copying the second form into the third keeps "5 monety"
+        def copy_second_form(p):
+            f = p / pl
+            f.write_text(re.sub(r'^(msgstr\[1\] (".*"))\nmsgstr\[2\] ".*"$', r"\1\nmsgstr[2] \2", f.read_text(encoding="utf-8"),
+                                flags=re.M), encoding="utf-8", newline="\n")
+        result = solved_then("loc-polish-counters", copy_second_form)
+        self.assertIn("the third forms are real Polish, not copies of the second", failed(result))
+        self.assertIn("5 coins and 5 seconds read right", failed(result))
+
+        # the other common way to write the Polish rule (12-14 instead of 10-19 and 20) is fine
+        def other_formula(p):
+            edit(p / pl, "(n%100<10 || n%100>=20)", "(n%100<12 || n%100>14)")
+        self.assertTrue(solved_then("loc-polish-counters", other_formula)["solved"])
+
+        # --- steam-linux-depot
+        linux_depot = "steam/scripts/depot_build_3105522.vdf"
+
+        # pointing the depot at the Linux build but keeping the Windows exclusions ships the .debug file
+        def root_only(p):
+            edit(p / linux_depot, '"FileExclusion" "*.debug"', '"FileExclusion" "*.pdb"')
+        self.assertIn("each depot ships its own platform, nothing extra", failed(solved_then("steam-linux-depot", root_only)))
+
+        # dropping the Linux depot from the app build "fixes" the duplicate by not shipping Linux
+        def drop_linux(p):
+            edit(p / "steam/scripts/app_build_3105520.vdf", '\t\t"3105522" "depot_build_3105522.vdf"\n', "")
+        result = started_then("steam-linux-depot", drop_linux)
+        self.assertIn("both builds still ship", failed(result))
+        self.assertIn("still uploads the same app and depots", failed(result))
+
         # renaming the texture file instead of fixing the reference breaks hud.gd's preload
         def rename_texture(p):
             (p / "main.tscn").write_text((p / "main.tscn").read_text().replace("res://art/hero.png", "res://art/Hero.png"))
@@ -259,6 +352,24 @@ class EvalTasksTest(unittest.TestCase):
         self.assertEqual(meta["permission_denials"], 1)
         single = run_evals.parse_agent_output(json.dumps({"result": "done", "total_cost_usd": 0.0, "num_turns": 1}))
         self.assertEqual((single["num_turns"], single["skills_used"]), (1, []))
+        self.assertNotIn("void", meta)
+
+    def test_void_runs(self):
+        """A CLI that isn't signed in answers without calling the model; those runs must not count as failures."""
+        logged_out = [
+            {"type": "system", "subtype": "init", "apiKeySource": "none"},
+            {"type": "assistant", "message": {"model": "<synthetic>", "content": [
+                {"type": "text", "text": "Not logged in · Please run /login"}]}},
+            {"type": "result", "subtype": "success", "is_error": True, "total_cost_usd": 0, "terminal_reason": "api_error",
+             "permission_denials": []},
+        ]
+        meta = run_evals.parse_agent_output("\n".join(json.dumps(e) for e in logged_out))
+        self.assertIn("Not logged in", meta["void"])
+        api_error = run_evals.parse_agent_output(json.dumps(logged_out[-1]))
+        self.assertEqual(api_error["void"], "API error before the first turn")
+        _, table = run_evals.summarize([{"task": "t", "condition": "with", "solved": False, "score": 0.0, **meta}],
+                                       [{"id": "t", "title": "T"}], ["with"])
+        self.assertIn("VOID: 1 run(s) never reached the model", table)
 
     def test_unknown_task_and_check_type(self):
         with self.assertRaises(ValueError):

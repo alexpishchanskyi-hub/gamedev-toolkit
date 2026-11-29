@@ -1,0 +1,23 @@
+{
+    "name": "Controls",
+    "maps": [
+        {
+            "name": "Gameplay",
+            "id": "8f3c1a52-5b0e-4c55-9a4c-2f7d6c1e0a11",
+            "actions": [
+                {"name": "Move", "type": "Value", "id": "1b2f8e6a-3d4c-4a5b-8c9d-0e1f2a3b4c5d", "expectedControlType": "Vector2"},
+                {"name": "Attack", "type": "Button", "id": "2c3a9f7b-4e5d-4b6c-9d0e-1f2a3b4c5d6e", "expectedControlType": "Button"}
+            ],
+            "bindings": [
+                {"name": "WASD", "path": "2DVector", "action": "Move", "isComposite": true},
+                {"name": "up", "path": "<Keyboard>/w", "action": "Move", "isPartOfComposite": true},
+                {"name": "down", "path": "<Keyboard>/s", "action": "Move", "isPartOfComposite": true},
+                {"name": "left", "path": "<Keyboard>/a", "action": "Move", "isPartOfComposite": true},
+                {"name": "right", "path": "<Keyboard>/d", "action": "Move", "isPartOfComposite": true},
+                {"path": "<Gamepad>/leftStick", "action": "Move"},
+                {"path": "<Mouse>/leftButton", "action": "Attack"},
+                {"path": "<Gamepad>/buttonWest", "action": "Attack"}
+            ]
+        }
+    ]
+}

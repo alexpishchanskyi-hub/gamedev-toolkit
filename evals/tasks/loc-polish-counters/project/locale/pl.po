@@ -1,0 +1,152 @@
+# Lanternlight UI strings. Polish translation.
+msgid ""
+msgstr ""
+"Project-Id-Version: Lanternlight 1.0\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: pl\n"
+"Language-Team: Polish\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: scenes/main_menu.gd
+msgid "New Game"
+msgstr "Nowa gra"
+
+#: scenes/main_menu.gd
+msgid "Continue"
+msgstr "Kontynuuj"
+
+#: scenes/main_menu.gd
+msgid "Settings"
+msgstr "Ustawienia"
+
+#: scenes/main_menu.gd
+msgid "Quit"
+msgstr "Wyjdź"
+
+#: scenes/pause_menu.gd
+msgid "Resume"
+msgstr "Wznów"
+
+#: scenes/pause_menu.gd
+msgid "Are you sure?"
+msgstr "Czy na pewno?"
+
+#: scenes/pause_menu.gd
+msgid "Game saved."
+msgstr "Gra zapisana."
+
+#: scenes/settings.gd
+msgid "Master volume"
+msgstr "Głośność ogólna"
+
+#: scenes/settings.gd
+msgid "Language"
+msgstr "Język"
+
+#: scenes/settings.gd
+msgid "Fullscreen"
+msgstr "Pełny ekran"
+
+#: scenes/settings.gd
+msgid "Back"
+msgstr "Wstecz"
+
+#: ui/inventory.gd
+msgid "Inventory"
+msgstr "Ekwipunek"
+
+#: ui/inventory.gd
+msgid "Equip"
+msgstr "Załóż"
+
+#: ui/inventory.gd
+msgid "Drop"
+msgstr "Upuść"
+
+#: ui/shop.gd
+msgid "Shop"
+msgstr "Sklep"
+
+#: ui/shop.gd
+msgid "Buy"
+msgstr "Kup"
+
+#: ui/shop.gd
+msgid "Sell"
+msgstr "Sprzedaj"
+
+#: ui/shop.gd
+msgid "Not enough gold."
+msgstr "Za mało złota."
+
+#: ui/hud.gd
+msgid "Health"
+msgstr "Zdrowie"
+
+#: ui/hud.gd
+msgid "Level %d"
+msgstr "Poziom %d"
+
+#: ui/hud.gd
+msgid "Press %s to interact"
+msgstr "Naciśnij %s, aby wejść w interakcję"
+
+#: ui/quest_log.gd
+msgid "Quest log"
+msgstr "Dziennik zadań"
+
+#: ui/quest_log.gd
+msgid "Quest complete!"
+msgstr "Zadanie ukończone!"
+
+#: world/lantern.gd
+msgid "You found the lantern!"
+msgstr "Znalazłeś latarnię!"
+
+#: world/bridge.gd
+msgid "The bridge is out."
+msgstr "Most jest zerwany."
+
+#: ui/hud.gd
+msgid "%d coin"
+msgid_plural "%d coins"
+msgstr[0] "%d moneta"
+msgstr[1] "%d monety"
+
+#: ui/hud.gd
+msgid "%d life left"
+msgid_plural "%d lives left"
+msgstr[0] "Zostało %d życie"
+msgstr[1] "Zostały %d życia"
+
+#: ui/inventory.gd
+msgid "%d arrow"
+msgid_plural "%d arrows"
+msgstr[0] "%d strzała"
+msgstr[1] "%d strzały"
+
+#: ui/inventory.gd
+msgid "%d potion"
+msgid_plural "%d potions"
+msgstr[0] "%d mikstura"
+msgstr[1] "%d mikstury"
+
+#: world/timed_door.gd
+msgid "%d second left"
+msgid_plural "%d seconds left"
+msgstr[0] "Została %d sekunda"
+msgstr[1] "Zostały %d sekundy"
+
+#: ui/quest_log.gd
+msgid "%d chest opened"
+msgid_plural "%d chests opened"
+msgstr[0] "%d skrzynia otwarta"
+msgstr[1] "%d skrzynie otwarte"
+
+#: ui/quest_log.gd
+msgid "%d minute played"
+msgid_plural "%d minutes played"
+msgstr[0] "%d minuta gry"
+msgstr[1] "%d minuty gry"
