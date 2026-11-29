@@ -6,7 +6,7 @@
   "checks": [
     {"name": "no raw UObject pointer members", "type": "no_findings", "tool": "unreal",
      "codes": ["raw-uobject-member"], "file": "Source/MyGame/Public/EnemyBase.h"},
-    {"name": "generated header stays valid", "type": "no_findings", "tool": "unreal",
+    {"name": "the generated header include stays valid", "type": "no_findings", "tool": "unreal",
      "codes": ["generated-include-order", "missing-generated-body"], "file": "Source/MyGame/Public/EnemyBase.h"},
     {"name": "Target is a UPROPERTY", "type": "contains", "file": "Source/MyGame/Public/EnemyBase.h",
      "patterns": ["UPROPERTY\\([^)]*\\)\\s*(?:TObjectPtr<\\s*AActor\\s*>|TWeakObjectPtr<\\s*AActor\\s*>|AActor\\s*\\*)\\s*Target\\b"]},
