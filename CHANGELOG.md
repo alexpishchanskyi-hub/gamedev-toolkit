@@ -4,6 +4,19 @@ All notable changes to this project are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); each plugin carries its own version in
 `plugin.json`.
 
+## [Unreleased]
+
+### Added
+- **unity** 0.3.0: `unity-csharp` with `unity_csharp_lint.py`. Lints C# against the
+  project's Unity version, Active Input Handling and packages: Unity 6 renames in both
+  directions (`linearVelocity`, `PhysicsMaterial`, `FindObjectOfType`, `Awaitable`), legacy
+  `Input` with the Input System only, Cinemachine 2/3 namespaces, `using` namespaces from
+  missing packages, `?.`/`??` on Unity objects, `new` on MonoBehaviours and
+  ScriptableObjects, class/file name mismatches, and GetComponent, Find, forces and
+  allocations in Update. The skill covers lifecycle, serialization, Input System, movement
+  and async patterns.
+- Fixture project and tests for the C# linter.
+
 ## [0.4.0] - 2026-11-29
 
 An eval harness with 17 tasks and published results, inline PR annotations from the Godot

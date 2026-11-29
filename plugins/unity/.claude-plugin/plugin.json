@@ -1,7 +1,7 @@
 {
   "name": "unity",
-  "version": "0.2.1",
-  "description": "Unity skills: .meta/GUID hygiene, assembly definition graph and checks, batchmode tests and builds.",
+  "version": "0.3.0",
+  "description": "Unity skills: version-aware C# linting and conventions, .meta/GUID hygiene, assembly definition graph and checks, batchmode tests and builds.",
   "author": {
     "name": "flxnsee",
     "url": "https://github.com/flxnsee"
@@ -13,7 +13,9 @@
     "unity",
     "csharp",
     "ci",
-    "asmdef"
+    "asmdef",
+    "input-system",
+    "unity6"
   ],
   "homepage": "https://github.com/flxnsee/gamedev-toolkit",
   "repository": "https://github.com/flxnsee/gamedev-toolkit"
