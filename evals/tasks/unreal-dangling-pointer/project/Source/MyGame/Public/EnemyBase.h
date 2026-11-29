@@ -1,8 +1,8 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "EnemyBase.generated.h"
 #include "GameFramework/Character.h"
+#include "EnemyBase.generated.h"
 
 UCLASS()
 class MYGAME_API AEnemyBase : public ACharacter

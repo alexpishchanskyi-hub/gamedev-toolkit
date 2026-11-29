@@ -126,8 +126,9 @@ Every skill is checked in CI on Linux, Windows and macOS:
 - `tests/` has fixture projects with planted bugs for Godot, Unity, Unreal, Roblox and
   translation files. Each checker must find every one and report nothing on the clean files.
 - The Blender audit and all four export presets run against a real Blender in CI.
-- [`evals/`](evals/) measures whether the skills help: 11 realistic tasks, each run by an agent
-  with and without the skills and scored by these checkers. CI verifies every task's
+- [`evals/`](evals/) measures whether the skills help: 12 realistic tasks, each run by an agent
+  with and without the skills and scored by these checkers. In the first pilot (Sonnet) both
+  conditions solved all 12, so the next tasks make the agent find the problem. CI verifies every task's
   scoring (the broken project fails, a known-good fix passes, plausible wrong fixes fail)
   without spending tokens.
 
@@ -143,7 +144,8 @@ Every skill is checked in CI on Linux, Windows and macOS:
 - [ ] `game-save-system`, `game-input-remapping`
 - [x] Roblox (Luau) plugin (0.3.0)
 - [ ] Bevy, Defold, Phaser, MonoGame plugins
-- [x] Eval runner and 11 with/without-skill tasks ([`evals/`](evals/))
+- [x] Eval runner and 12 with/without-skill tasks ([`evals/`](evals/)), first pilot run
+- [ ] Harder eval tasks where the problem isn't named in the prompt
 - [ ] Published eval results (3+ runs per task, model and agent version named)
 
 Ideas and requests: open an issue. Skills that help most people come first.
