@@ -64,6 +64,67 @@ class GodotLintTest(unittest.TestCase):
         funcs = [l for c, f, l in self.found if c == "gd3-func" and f == "scripts/player.gd"]
         self.assertEqual(funcs, [19, 19])
 
+    def test_godot3_named_colors_report_exact_replacements(self):
+        findings = [f for f in self.rep["findings"] if f["code"] == "gd3-color"]
+        expected = [
+            ("red", "RED"),
+            ("white", "WHITE"),
+            ("palegreen", "PALE_GREEN"),
+            ("cornflower", "CORNFLOWER_BLUE"),
+        ]
+        self.assertEqual(len(findings), len(expected))
+        for finding, (old, new) in zip(findings, expected):
+            with self.subTest(color=old):
+                self.assertEqual(finding["severity"], "error")
+                self.assertEqual((finding["file"], finding["line"]), ("scripts/player.gd", 23))
+                self.assertIn(f"`Color.{old}`", finding["message"])
+                self.assertIn(f"`Color.{new}`", finding["message"])
+
+    def test_godot3_named_colors_distinguish_node_shorthand_from_constants(self):
+        cases = [
+            ("return [$Color.red, %Color.white, $HUD/Color.red, Color.red]", ["red"]),
+            ('return [$ Color . red, % Color . white, $ /root / % Color.red, Color.white]', ["white"]),
+            ('return [$"HUD #1" / Color.red, %HUD / Color.white, Color.red]', ["red"]),
+            ("return %Color.red if ready else %Color.white", []),
+            ("if not %Color.red or %Color.white: pass", []),
+            ("return [$HUD.Color.red, (%HUD).Color.white, $HUD.red, Color.white]", ["white"]),
+            ("return [number/Color.red.r, number % Color.white.r8]", ["red", "white"]),
+            ('return [$HUD.value / Color.red.r, "%s"%Color.white]', ["red", "white"]),
+            ("return [values[-1]%Color.white.r8, ($HUD.value) / Color.red.r]", ["white", "red"]),
+            ("return %Color.red.value % Color.white.r8", ["white"]),
+            ('return "%s" % %Color.white', []),
+            ("return [$क्ष/Color.red, क्ष % Color.white.r8]", ["white"]),
+            (
+                "func check(value):\n"
+                "    match value:\n"
+                "        _ when %Color.red and Color.white.a > 0:\n"
+                "            return true\n"
+                "    return false",
+                ["white"],
+            ),
+            ("func check(when):\n    return when % Color.white.r8", ["white"]),
+            ("func check(obj):\n    return obj.when % Color.white.r8", ["white"]),
+            ("func check(obj):\n    return obj.match % Color.white.r8", ["white"]),
+            (
+                "func check():\n"
+                '    var cafe\u0301Color = {"red": true}\n'
+                "    return [cafe\u0301Color.red, Color.red]",
+                ["red"],
+            ),
+            ("return [Color.red\u0301, Color.red]", ["red"]),
+        ]
+        with tempfile.TemporaryDirectory() as workspace:
+            script = Path(workspace) / "player.gd"
+            for source, expected in cases:
+                with self.subTest(source=source):
+                    script.write_text(source + "\n", encoding="utf-8")
+                    findings = []
+                    godot_lint.lint_gdscript(script, script.name, findings)
+                    self.assertEqual(
+                        [f.message.split("`")[1] for f in findings if f.code == "gd3-color"],
+                        [f"Color.{name}" for name in expected],
+                    )
+
     def test_comments_and_strings_ignored(self):
         self.assertFalse(any(f == "scripts/player.gd" and l in (7, 8) for _, f, l in self.found))
 
