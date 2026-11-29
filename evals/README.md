@@ -56,13 +56,19 @@ folder, outside this repo, so it can't find the toolkit's skills on disk. The ru
 - `--restricted`: your user and project settings files are ignored, file tools are confined
   to the project folder, and only the tools named below are available;
 - `--strict-mcp-config`: no MCP servers (a connected Roblox Studio or Blender stays out of it);
-- `--tools Read,Edit,Write,Glob,Grep,Bash`, with Bash allowed only for `python`, `python3`,
-  `py`, `mv` and `mkdir` (the skills' checkers are Python scripts);
+- `--tools Read,Edit,Write,Glob,Grep,Bash,Skill`. `Skill` is what loads a plugin's skills;
+  without it the agent sees the skills listed but can't open them;
+- `--allowedTools Bash`: any shell command. Agents chain commands (`cd dir && mv a b`), which
+  narrower per-command rules refuse, and the skills' checkers are Python scripts anyway;
 - `--plugin-dir plugins/<name>` only in the **with** condition;
 - `--no-session-persistence` and `--max-budget-usd`.
 
-The agent can still run arbitrary Python inside that folder. Only run agents you trust, or
+The agent can run any shell command, starting in that folder. Only run agents you trust, or
 run the evals in a container or VM.
+
+Each run records, from Claude Code's stream-json output, which skills the agent loaded, how
+many checker scripts it ran and how many commands were refused. The summary shows how often
+the skills were used, and warns when refused commands crippled a run.
 
 ### Other agents
 

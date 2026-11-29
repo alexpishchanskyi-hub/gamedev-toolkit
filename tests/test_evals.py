@@ -71,6 +71,25 @@ class EvalTasksTest(unittest.TestCase):
         self.assertIn("the client never changes coins or hands out tools",
                       failed(solved_then("roblox-shop-remote", client_side_shop)))
 
+    def test_parse_agent_output(self):
+        events = [
+            {"type": "system", "subtype": "init", "tools": ["Bash", "Skill"]},
+            {"type": "assistant", "message": {"content": [
+                {"type": "text", "text": "checking"},
+                {"type": "tool_use", "name": "Skill", "input": {"skill": "roblox:roblox-luau-lint"}},
+                {"type": "tool_use", "name": "Bash", "input": {"command": "cd p && python /x/scripts/luau_lint.py ."}},
+                {"type": "tool_use", "name": "Bash", "input": {"command": "ls"}},
+                {"type": "tool_use", "name": "Skill", "input": {"skill": "roblox:roblox-luau-lint"}}]}},
+            {"type": "result", "subtype": "success", "total_cost_usd": 0.12, "num_turns": 7, "is_error": False,
+             "permission_denials": [{"tool_name": "Bash"}]},
+        ]
+        meta = run_evals.parse_agent_output("\n".join(json.dumps(e) for e in events) + "\nnot json\n")
+        self.assertEqual(meta["skills_used"], ["roblox:roblox-luau-lint"])
+        self.assertEqual((meta["bash_commands"], meta["checker_runs"], meta["permission_denials"]), (2, 1, 1))
+        self.assertEqual((meta["total_cost_usd"], meta["num_turns"]), (0.12, 7))
+        single = run_evals.parse_agent_output(json.dumps({"result": "done", "total_cost_usd": 0.0, "num_turns": 1}))
+        self.assertEqual((single["num_turns"], single["skills_used"]), (1, []))
+
     def test_unknown_task_and_check_type(self):
         with self.assertRaises(ValueError):
             run_evals.load_tasks(["no-such-task"])
@@ -82,6 +101,11 @@ class EvalTasksTest(unittest.TestCase):
         self.assertEqual(cmd[1:3], ["-p", "do it"])
         for flag in ("--restricted", "--strict-mcp-config", "--no-session-persistence"):
             self.assertIn(flag, cmd)
+        # the pilot found both of these: without Skill the agent can't load skills, and per-command
+        # Bash rules refuse "cd dir && mv a b"
+        self.assertIn("Skill", cmd[cmd.index("--tools") + 1].split(","))
+        self.assertEqual(cmd[cmd.index("--allowedTools") + 1:], ["Bash"])
+        self.assertEqual(cmd[cmd.index("--output-format") + 1], "stream-json")
         self.assertEqual(cmd[cmd.index("--plugin-dir") + 1], str(ROOT / "plugins" / "godot"))
         self.assertEqual(cmd[cmd.index("--max-budget-usd") + 1], "1.50")
         self.assertNotIn("--plugin-dir", run_evals.claude_command("do it", [], None, None, None))

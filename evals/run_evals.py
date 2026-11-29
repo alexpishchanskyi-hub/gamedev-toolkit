@@ -221,9 +221,12 @@ def check_tasks(tasks: list[dict]) -> list[str]:
 def claude_command(prompt: str, plugin_dirs: list[Path], model: str | None, budget: float | None,
                    effort: str | None) -> list[str]:
     exe = shutil.which("claude") or "claude"
-    cmd = [exe, "-p", prompt, "--output-format", "json", "--no-session-persistence",
+    # Skill must be in --tools, or the agent sees the skills but can't load them.
+    # Bash is allowed outright: agents chain commands (cd ... && mv ...), which per-command
+    # allow rules refuse, and allowing python already meant arbitrary code in the folder.
+    cmd = [exe, "-p", prompt, "--output-format", "stream-json", "--verbose", "--no-session-persistence",
            "--restricted", "--strict-mcp-config",
-           "--tools", "Read,Edit,Write,Glob,Grep,Bash",
+           "--tools", "Read,Edit,Write,Glob,Grep,Bash,Skill",
            "--permission-mode", "acceptEdits"]
     if model:
         cmd += ["--model", model]
@@ -233,8 +236,46 @@ def claude_command(prompt: str, plugin_dirs: list[Path], model: str | None, budg
         cmd += ["--max-budget-usd", f"{budget:.2f}"]
     for d in plugin_dirs:
         cmd += ["--plugin-dir", str(d)]
-    cmd += ["--allowedTools", "Bash(python *)", "Bash(python3 *)", "Bash(py *)", "Bash(mv *)", "Bash(mkdir *)"]
+    cmd += ["--allowedTools", "Bash"]
     return cmd
+
+
+def parse_agent_output(text: str) -> dict:
+    """Cost, turns and what the agent did, from Claude Code stream-json (or a single JSON object)."""
+    meta: dict = {"skills_used": [], "checker_runs": 0, "bash_commands": 0, "permission_denials": 0}
+    events = []
+    for line in text.splitlines():
+        line = line.strip()
+        if line.startswith("{"):
+            try:
+                events.append(json.loads(line))
+            except ValueError:
+                pass
+    if not events and text.strip().startswith("{"):
+        try:
+            events.append(json.loads(text))
+        except ValueError:
+            pass
+    for ev in events:
+        if ev.get("type") == "assistant":
+            for block in (ev.get("message") or {}).get("content") or []:
+                if block.get("type") != "tool_use":
+                    continue
+                name, args = block.get("name"), block.get("input") or {}
+                if name == "Skill":
+                    skill = args.get("skill") or args.get("name")
+                    if skill and skill not in meta["skills_used"]:
+                        meta["skills_used"].append(skill)
+                elif name == "Bash":
+                    meta["bash_commands"] += 1
+                    if re.search(r"scripts[/\\][\w-]+\.py", str(args.get("command", ""))):
+                        meta["checker_runs"] += 1
+        if ev.get("type") == "result" or ("type" not in ev and "total_cost_usd" in ev):
+            for k in ("total_cost_usd", "num_turns", "is_error", "subtype"):
+                if k in ev:
+                    meta[k] = ev[k]
+            meta["permission_denials"] = len(ev.get("permission_denials") or [])
+    return meta
 
 
 def custom_command(template: list[str], prompt: str, plugin_dirs: list[Path]) -> list[str]:
@@ -275,25 +316,27 @@ def run_one(task: dict, condition: str, n: int, out: Path, a) -> dict:
                                            encoding="utf-8")
     (work / "agent_stderr.txt").write_text(stderr if isinstance(stderr, str) else stderr.decode("utf-8", "replace"),
                                            encoding="utf-8")
-    meta = {}
-    try:
-        parsed = json.loads(stdout) if isinstance(stdout, str) and stdout.strip().startswith("{") else {}
-        meta = {k: parsed.get(k) for k in ("total_cost_usd", "num_turns", "is_error", "subtype") if k in parsed}
-    except ValueError:
-        pass
+    meta = parse_agent_output(stdout if isinstance(stdout, str) else stdout.decode("utf-8", "replace"))
     result = {"task": task["id"], "condition": condition, "run": n, "exit_code": exit_code,
               "seconds": elapsed, **meta, **score(task, project)}
     (work / "result.json").write_text(json.dumps(result, indent=1), encoding="utf-8")
     shutil.copytree(project, work / "project", ignore=shutil.ignore_patterns(".claude"), dirs_exist_ok=True)
     shutil.rmtree(scratch, ignore_errors=True)
+    notes = [f"{elapsed:.0f}s"]
+    if meta.get("total_cost_usd"):
+        notes.append(f"${meta['total_cost_usd']:.2f}")
+    if meta["skills_used"]:
+        notes.append("skills: " + ", ".join(meta["skills_used"]))
+    if meta["permission_denials"]:
+        notes.append(f"{meta['permission_denials']} command(s) refused")
     print(f"  {task['id']:<28} {condition:<7} #{n}: {'SOLVED' if result['solved'] else 'failed'} "
-          f"({result['score']:.0%}, {elapsed:.0f}s{', $%.2f' % meta['total_cost_usd'] if meta.get('total_cost_usd') else ''})",
-          flush=True)
+          f"({result['score']:.0%}, {', '.join(notes)})", flush=True)
     return result
 
 
 def summarize(results: list[dict], tasks: list[dict], conditions: list[str]) -> tuple[dict, str]:
-    rows, totals = [], {c: {"solved": 0, "runs": 0, "score": 0.0, "cost": 0.0} for c in conditions}
+    rows, totals = [], {c: {"solved": 0, "runs": 0, "score": 0.0, "cost": 0.0, "skill_runs": 0,
+                            "checker_runs": 0, "refused_runs": 0} for c in conditions}
     for t in tasks:
         row = {"task": t["id"], "title": t["title"]}
         for c in conditions:
@@ -307,6 +350,9 @@ def summarize(results: list[dict], tasks: list[dict], conditions: list[str]) -> 
             tot["runs"] += len(rs)
             tot["score"] += sum(r["score"] for r in rs)
             tot["cost"] += sum(r.get("total_cost_usd") or 0 for r in rs)
+            tot["skill_runs"] += sum(bool(r.get("skills_used")) for r in rs)
+            tot["checker_runs"] += sum(bool(r.get("checker_runs")) for r in rs)
+            tot["refused_runs"] += sum(bool(r.get("permission_denials")) for r in rs)
         rows.append(row)
     for c in conditions:
         if totals[c]["runs"]:
@@ -320,6 +366,14 @@ def summarize(results: list[dict], tasks: list[dict], conditions: list[str]) -> 
         lines.append(f"| `{row['task']}` | " + " | ".join(cells) + " |")
     lines.append("| **Total** | " + " | ".join(
         f"**{totals[c]['solved']}/{totals[c]['runs']}** ({totals[c]['score']:.0%})" for c in conditions) + " |")
+    lines.append("")
+    for c in conditions:
+        t = totals[c]
+        lines.append(f"- {c} skills: a skill was loaded in {t['skill_runs']}/{t['runs']} runs, a checker script ran in "
+                     f"{t['checker_runs']}/{t['runs']}, cost ${t['cost']:.2f}")
+        if t["refused_runs"]:
+            lines.append(f"  - WARNING: commands were refused in {t['refused_runs']} run(s); those runs couldn't do "
+                         "everything they tried. Check agent_stdout.txt.")
     return {"tasks": rows, "totals": totals}, "\n".join(lines)
 
 
@@ -377,8 +431,6 @@ def main(argv=None) -> int:
     (out / "summary.md").write_text(f"{agent}, {a.runs} run(s) per task, {stamp}\n\n{table}\n", encoding="utf-8")
     print()
     print(table)
-    if any(summary["totals"][c]["cost"] for c in a.conditions):
-        print("cost: " + ", ".join(f"{c} ${summary['totals'][c]['cost']:.2f}" for c in a.conditions))
     return 0
 
 
