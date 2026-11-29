@@ -25,7 +25,7 @@ prompts: just tools that work.
   <img src="docs/demo-godot-lint.svg" alt="godot-project-lint finds Godot 3 leftovers, a path letter-case bug and missing resources in a Godot 4 project" width="920">
 </p>
 
-<p align="center"><sub>Real output of <code>godot-project-lint</code> on the test fixture. Regenerate with <code>python tools/make_demo_svg.py</code>.</sub></p>
+<p align="center"><sub>Real output of <code>godot-project-lint</code> on the test fixture. Regenerate all demo images with <code>python tools/make_demo_svg.py</code>.</sub></p>
 
 **Quick start** (Claude Code):
 
@@ -60,6 +60,19 @@ Then ask: *"check my Godot project before I export it"*. More options in [Instal
 
 The scripts use only the Python standard library (Blender scripts use `bpy`). The Godot,
 Unity, Unreal and Roblox checkers **don't need the engine installed**, so they run in CI too.
+
+### What the checkers catch
+
+Each image is the checker's real output on the repo's test projects. CI regenerates the
+images and fails if they no longer match what the tools print.
+
+<p align="center">
+  <img src="docs/demo-unity-asmdef.svg" alt="unity-asmdef-graph finds UnityEditor code that breaks player builds, an Editor folder compiled into a runtime assembly, an Editor-only reference, a platform mismatch and a cyclic reference" width="920">
+</p>
+
+<p align="center">
+  <img src="docs/demo-roblox-lint.svg" alt="roblox-luau-lint finds a LocalScript that never runs, LocalPlayer used on the server, a data store used on the client, a loop that never yields and deprecated APIs" width="920">
+</p>
 
 ## Install
 
