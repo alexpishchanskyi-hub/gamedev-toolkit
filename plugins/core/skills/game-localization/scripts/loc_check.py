@@ -11,13 +11,15 @@ Checks:
   * placeholders that differ between source and translation: {0} {name} %s %d %1$s %(name)s
   * rich-text tags that differ: [b]..[/b], <color=..>..</color>, UE rich text <Bold>..</>
   * leading/trailing whitespace and line-break differences, untranslated copies of the source
+  * translations much wider than the source (--max-ratio, CJK counts double): likely UI overflow
   * missing translations and fuzzy entries per locale (errors with --strict)
   * PO plural forms that don't match the Plural-Forms header; .po files behind their .pot
   * Godot: translations not registered in project.godot, registered files that don't exist
   * --code DIR: keys used in tr()/tr_n()/atr()/Tr()/TrN() calls that no table defines
 
 Usage:
-  python loc_check.py PATH [PATH ...] [--source en] [--code DIR] [--strict] [--json] [--max N]
+  python loc_check.py PATH [PATH ...] [--source en] [--code DIR] [--strict] [--max-ratio 1.5]
+                      [--json] [--max N]
 Exit code: 0 = no errors, 1 = errors, 2 = no translation files found.
 """
 from __future__ import annotations
@@ -29,6 +31,7 @@ import json
 import os
 import re
 import sys
+import unicodedata
 from collections import Counter
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -53,6 +56,9 @@ BBCODE_NAMES = ("b|i|u|s|code|center|left|right|fill|indent|url|img|font|font_si
 BBCODE_TAG = re.compile(r"\[(/?)(" + BBCODE_NAMES + r")(?:[=\s][^\]]*)?\]")
 PO_KEYWORD = re.compile(r'^(msgctxt|msgid_plural|msgid|msgstr)(?:\[(\d+)\])?\s+(".*")\s*$')
 PO_STRING = re.compile(r'^"((?:[^"\\]|\\.)*)"$')
+MARKUP = re.compile(r"\{[^}]*\}|%\S|<[^>]*>|\[[^\]]*\]")  # placeholders and tags, dropped before measuring text
+MAX_RATIO = 1.5        # length-ratio: translation display width / source display width
+MIN_RATIO_WIDTH = 12   # length-ratio: shorter sources are skipped ("OK" -> "Aceptar" fits fine)
 CALL_START = re.compile(r"(?<![\w$])(tr_n|atr_n|TrN|tr|atr|Tr|TranslationServer\.(?:translate_plural|translate|"
                         r"TranslatePlural|Translate))\s*\(")
 
@@ -145,6 +151,31 @@ class Marks:
             tags[f"[{m.group(1)}{m.group(2).lower()}]"] += 1
         return cls(braces(s), named, positional, seq, tags, s.count("\n") + s.count("\\n"),
                    s[:1].isspace(), s[-1:].isspace())
+
+
+def plain(s: str) -> str:
+    """Text without placeholders and rich-text tags."""
+    return MARKUP.sub("", s)
+
+
+def display_width(s: str) -> int:
+    """Columns on screen: wide and full-width (CJK) characters count 2; line breaks, combining and format marks 0."""
+    w = 0
+    for ch in plain(s).replace("\\n", "\n"):
+        if unicodedata.combining(ch) or unicodedata.category(ch) in ("Cc", "Cf", "Me"):
+            continue
+        w += 2 if unicodedata.east_asian_width(ch) in ("W", "F") else 1
+    return w
+
+
+def length_problem(src_width: int, text: str, max_ratio: float) -> str | None:
+    if not max_ratio or src_width < MIN_RATIO_WIDTH:
+        return None
+    width = display_width(text)
+    if width <= src_width * max_ratio:
+        return None
+    return (f"Translation is {width / src_width:.1f}x the source's display width ({width} vs {src_width} columns, "
+            f"limit {max_ratio:g}x). Check that it fits its button or label.")
 
 
 def placeholder_problem(src: Marks, tr: Marks, extra_only: bool = False) -> str | None:
@@ -506,7 +537,7 @@ def lang(loc: str | None) -> str:
     return re.split(r"[_-]", loc or "")[0].lower()
 
 
-def check_table(t: Table, findings: list[Finding], strict: bool) -> dict:
+def check_table(t: Table, findings: list[Finding], strict: bool, max_ratio: float = MAX_RATIO) -> dict:
     stats = {}
     if t.fmt == "pot":
         return stats  # templates have no translations
@@ -537,6 +568,12 @@ def check_table(t: Table, findings: list[Finding], strict: bool) -> dict:
                                             f"{len(forms)} plural forms, but Plural-Forms says nplurals={t.nplurals}.",
                                             e.line, loc, e.key))
             src_marks = Marks.of(e.source)
+            src_width = max(display_width(e.source), display_width(e.plural or ""))
+            for i, form in enumerate(forms):
+                prob = form and length_problem(src_width, form, max_ratio)
+                if prob:
+                    findings.append(Finding("info", "length-ratio", t.file,
+                                            (f"Plural form {i}: " if len(forms) > 1 else "") + prob, e.line, loc, e.key))
             if e.plural:
                 both = Marks.of(e.source + "\x00" + e.plural)
                 for form in forms:
@@ -562,7 +599,7 @@ def check_table(t: Table, findings: list[Finding], strict: bool) -> dict:
                 findings.append(Finding("info", "newline-mismatch", t.file,
                                         f"{tr_marks.newlines} line breaks, source has {src_marks.newlines}.", e.line, loc, e.key))
             if (text == e.source and lang(loc) != lang(t.source_locale or "en")
-                    and len(re.findall(r"[^\W\d_]", re.sub(r"\{[^}]*\}|%\S|<[^>]*>|\[[^\]]*\]", "", text))) >= 4):
+                    and len(re.findall(r"[^\W\d_]", plain(text))) >= 4):
                 same.append(e)
         total = len([e for e in t.entries if e.source])
         stats[loc] = {"translated": total - len(missing) - len(fuzzy), "total": total}
@@ -615,7 +652,8 @@ def collect(paths: list[Path]) -> list[tuple[Path, bool]]:
     return files
 
 
-def check(paths: list[Path], source: str | None = None, code: Path | None = None, strict: bool = False) -> dict:
+def check(paths: list[Path], source: str | None = None, code: Path | None = None, strict: bool = False,
+          max_ratio: float = MAX_RATIO) -> dict:
     missing = [str(p) for p in paths if not p.exists()]
     if missing:
         raise FileNotFoundError(f"not found: {', '.join(missing)}")
@@ -647,7 +685,7 @@ def check(paths: list[Path], source: str | None = None, code: Path | None = None
 
     report_tables = []
     for t in tables:
-        stats = check_table(t, findings, strict)
+        stats = check_table(t, findings, strict, max_ratio)
         report_tables.append({"file": t.file, "format": t.fmt, "source_locale": t.source_locale,
                               "entries": len(t.entries), "locales": stats})
     check_templates(tables, findings, strict)
@@ -683,14 +721,19 @@ def main(argv=None) -> int:
     ap.add_argument("--source", help="source locale column in CSV tables (default: en, else the first locale)")
     ap.add_argument("--code", help="also scan this folder's .gd/.cs/.tscn files for tr() keys")
     ap.add_argument("--strict", action="store_true", help="missing, fuzzy and outdated translations are errors")
+    ap.add_argument("--max-ratio", type=float, default=MAX_RATIO,
+                    help=f"note translations wider than this many times the source (default {MAX_RATIO}, 0 = off); "
+                         f"sources under {MIN_RATIO_WIDTH} columns are skipped")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--max", type=int, default=200)
     a = ap.parse_args(argv)
+    if a.max_ratio < 0:
+        ap.error("--max-ratio must be 0 (off) or positive")
     for stream in (sys.stdout, sys.stderr):  # Windows consoles: don't crash on CJK keys or paths
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(errors="backslashreplace")
     try:
-        rep = check([Path(p) for p in a.paths], a.source, Path(a.code) if a.code else None, a.strict)
+        rep = check([Path(p) for p in a.paths], a.source, Path(a.code) if a.code else None, a.strict, a.max_ratio)
     except FileNotFoundError as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
