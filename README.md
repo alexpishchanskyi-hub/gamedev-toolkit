@@ -1,72 +1,150 @@
-# 🧰 gamedev-toolkit
+<div align="center">
 
-**The game-dev toolkit for AI coding agents: skills that know your engine, and checks that run on your real project.**
+<img src="docs/banner.svg" alt="gamedev-toolkit: skills that know your engine, checks that run on your real project" width="100%">
 
-[![ci](https://github.com/flxnsee/gamedev-toolkit/actions/workflows/ci.yml/badge.svg)](https://github.com/flxnsee/gamedev-toolkit/actions/workflows/ci.yml)
-[![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![skills: 18](https://img.shields.io/badge/skills-18-8957e5.svg)](#skills)
-[![Agent Skills](https://img.shields.io/badge/Agent%20Skills-compatible-2ea44f.svg)](https://agentskills.io/specification)
-![Godot 4](https://img.shields.io/badge/Godot-4-478cbf?logo=godotengine&logoColor=white)
-![Unity](https://img.shields.io/badge/Unity-2021.3%2B-222c37?logo=unity&logoColor=white)
-![Unreal Engine 5](https://img.shields.io/badge/Unreal-5-0e1128?logo=unrealengine&logoColor=white)
-![Blender](https://img.shields.io/badge/Blender-4.2%2B-e87d0d?logo=blender&logoColor=white)
-![Roblox](https://img.shields.io/badge/Roblox-Luau-00a2ff?logo=roblox&logoColor=white)
+<h3>The game-dev toolkit for AI coding agents</h3>
 
-Works with Claude Code, Codex, Cursor and any agent that supports
-[Agent Skills](https://agentskills.io/specification).
+<p>Engine-specific know-how <b>plus tested scripts</b> that read your actual project,<br>find what's broken and say how to fix it.</p>
 
-AI coding agents write Godot 3 code in Godot 4 projects, mix Unity 2022 and Unity 6 APIs,
-lose Unity `.meta` files, forget `UPROPERTY` on pointers, export Blender models rotated -90°,
-and put Roblox LocalScripts where they never run. gamedev-toolkit gives them engine-specific
-know-how **plus tested scripts** that examine your actual project, find what is broken and say
-how to fix it. No role-play agents, no "you are a senior game designer"
-prompts: just tools that work.
+[![ci](https://img.shields.io/github/actions/workflow/status/flxnsee/gamedev-toolkit/ci.yml?branch=main&style=flat-square&label=ci&logo=githubactions&logoColor=white)](https://github.com/flxnsee/gamedev-toolkit/actions/workflows/ci.yml)
+[![license: MIT](https://img.shields.io/badge/license-MIT-3fb950?style=flat-square)](LICENSE)
+[![skills: 18](https://img.shields.io/badge/skills-18-8957e5?style=flat-square)](#-skills)
+[![Agent Skills](https://img.shields.io/badge/Agent%20Skills-compatible-2ea44f?style=flat-square)](https://agentskills.io/specification)
+[![evals](https://img.shields.io/badge/evals-17%20tasks-d29922?style=flat-square)](evals/)
+
+![Godot 4](https://img.shields.io/badge/Godot-4-478cbf?style=flat-square&logo=godotengine&logoColor=white)
+![Unity](https://img.shields.io/badge/Unity-2021.3%2B-222c37?style=flat-square&logo=unity&logoColor=white)
+![Unreal Engine 5](https://img.shields.io/badge/Unreal-5-0e1128?style=flat-square&logo=unrealengine&logoColor=white)
+![Blender](https://img.shields.io/badge/Blender-4.2%2B-e87d0d?style=flat-square&logo=blender&logoColor=white)
+![Roblox](https://img.shields.io/badge/Roblox-Luau-00a2ff?style=flat-square&logo=roblox&logoColor=white)
+
+**[Quick start](#-quick-start)** ·
+**[Skills](#-skills)** ·
+**[Demos](#-what-the-checkers-catch)** ·
+**[Install](#-install)** ·
+**[Evals](#-quality-bar)** ·
+**[Roadmap](#-roadmap)**
+
+Works with **Claude Code**, **Codex**, **Cursor** and any agent that supports [Agent Skills](https://agentskills.io/specification).
+
+</div>
+
+<br>
+
+## 💡 Why
+
+AI coding agents are great at code and surprisingly bad at game engines. They:
+
+| | Mistake | Engine |
+| :---: | --- | --- |
+| 🕹️ | write Godot 3 code in Godot 4 projects | Godot |
+| 🧩 | mix Unity 2022 and Unity 6 APIs, and lose `.meta` files | Unity |
+| 🧠 | forget `UPROPERTY` on `UObject` pointers | Unreal |
+| 🔄 | export models rotated -90° | Blender |
+| 📍 | put LocalScripts where they never run | Roblox |
+
+**gamedev-toolkit** fixes that with skills that know each engine and checkers that run on your real
+project. No role-play agents, no *"you are a senior game designer"* prompts: just tools that work.
 
 <p align="center">
   <img src="docs/demo-godot-lint.svg" alt="godot-project-lint finds Godot 3 leftovers, a path letter-case bug and missing resources in a Godot 4 project" width="920">
+  <br>
+  <sub>Real output of <code>godot-project-lint</code> on the test fixture. Regenerate all demo images with <code>python tools/make_demo_svg.py</code>.</sub>
 </p>
 
-<p align="center"><sub>Real output of <code>godot-project-lint</code> on the test fixture. Regenerate all demo images with <code>python tools/make_demo_svg.py</code>.</sub></p>
-
-**Quick start** (Claude Code):
+## ⚡ Quick start
 
 ```bash
 claude plugin marketplace add flxnsee/gamedev-toolkit
 claude plugin install godot@gamedev-toolkit
 ```
 
-Then ask: *"check my Godot project before I export it"*. More options in [Install](#install).
+Then ask your agent:
 
-## Skills
+> *"Check my Godot project before I export it"*
 
-| Plugin | Skill | What it does | Runs a script |
-| --- | --- | --- | :---: |
-| **core** | `game-repo-setup` | Engine-correct `.gitignore` + Git LFS `.gitattributes` (lockable `.uasset`/`.umap`), merge-safe | ✅ |
-| | `game-feel` | Coyote time, jump buffer, hit stop, trauma screen shake, frame-rate independent smoothing (GDScript, C#, UE notes) | |
-| | `game-perf-budget` | Frame budgets, CPU vs GPU bound, profiler workflow and fixes per engine | |
-| | `steam-release-checklist` | SteamPipe build-script and depot check (`steam_appid.txt`, debug symbols, unmapped files), store art sizes, release timeline | ✅ |
-| | `game-localization` | Translation checker for Godot CSV/PO, Unity String Table CSV and Unreal PO: placeholders, tags, coverage, plurals, unknown `tr()` keys | ✅ |
-| **blender** | `blender-scene-audit` | Game-readiness audit: n-gons, negative/unapplied scale, missing UVs, non-manifold, tri budgets, missing textures | ✅ |
-| | `blender-export-to-engine` | One command export with the right settings for Godot (.glb), Unity (.fbx, no -90° rotation), Unreal (.fbx) | ✅ |
-| **godot** | `godot4-gdscript` | Typed, idiomatic Godot 4 GDScript + full Godot 3 → 4 migration table | |
-| | `godot-project-lint` | Static linter: Godot 3 leftovers, missing `res://` files, UID-rescued stale paths, path letter-case bugs | ✅ |
-| | `godot-headless-ci` | Headless import/test/export + GitHub Actions template that releases on tags | ✅ |
-| **unity** | `unity-project-hygiene` | Missing/orphan `.meta`, duplicate GUIDs, binary scenes, serialization mode, tracked `Library/` | ✅ |
-| | `unity-batchmode` | Headless tests and builds with a build script that sets a real exit code | ✅ |
-| | `unity-csharp` | Unity C# for the project's real version: Unity 6 renames both ways, legacy Input vs Input System, Cinemachine 2/3, missing packages, fake-null `?.`, `new` MonoBehaviour, per-frame GetComponent/Find | ✅ |
-| | `unity-asmdef-graph` | Assembly graph (Mermaid/Graphviz) + checks: cycles, Editor-only references from player code, Editor folders in runtime asmdefs, unguarded `UnityEditor` | ✅ |
-| **unreal** | `unreal-cpp-gameplay` | UE5 C++ that compiles first time: GC rules, `TObjectPtr`, Enhanced Input, Build.cs modules, replication | |
-| | `unreal-project-hygiene` | `.uproject`/modules/targets check, `.generated.h` order, raw `UObject*` without `UPROPERTY`, LFS | ✅ |
-| **roblox** | `roblox-luau` | Modern, secure Luau: where code runs, validated remotes, data stores with `pcall`, typed Luau, Rojo layout | |
-| | `roblox-luau-lint` | Rojo project linter: scripts that never run, client/server API mix-ups, loops that never yield, deprecated APIs, `require(assetId)` | ✅ |
+More options under [Install](#-install).
 
-The scripts use only the Python standard library (Blender scripts use `bpy`). The Godot,
-Unity, Unreal and Roblox checkers **don't need the engine installed**, so they run in CI too.
+## 🧰 Skills
 
-### What the checkers catch
+Six plugins, 18 skills. Install only the engines you use. ✅ marks skills that ship a script
+which runs against your project.
 
-Each image is the checker's real output on the repo's test projects. CI regenerates the
-images and fails if they no longer match what the tools print.
+<table>
+<tr>
+<td width="50%" valign="top">
+
+#### ⚙️ `core` · engine-agnostic
+
+| Skill | What it does | |
+| --- | --- | :---: |
+| `game-repo-setup` | Engine-correct `.gitignore` + Git LFS `.gitattributes` (lockable `.uasset`/`.umap`), merge-safe | ✅ |
+| `game-feel` | Coyote time, jump buffer, hit stop, trauma screen shake, frame-rate independent smoothing | |
+| `game-perf-budget` | Frame budgets, CPU vs GPU bound, profiler workflow and fixes per engine | |
+| `steam-release-checklist` | SteamPipe build-script and depot check (`steam_appid.txt`, debug symbols, unmapped files), store art sizes, release timeline | ✅ |
+| `game-localization` | Godot CSV/PO, Unity String Table CSV and Unreal PO: placeholders, tags, coverage, plurals, unknown `tr()` keys | ✅ |
+
+</td>
+<td width="50%" valign="top">
+
+#### <img src="https://cdn.simpleicons.org/godotengine/478cbf" width="16" height="16" alt=""> `godot`
+
+| Skill | What it does | |
+| --- | --- | :---: |
+| `godot4-gdscript` | Typed, idiomatic Godot 4 GDScript + full Godot 3 → 4 migration table | |
+| `godot-project-lint` | Godot 3 leftovers, missing `res://` files, UID-rescued stale paths, path letter-case bugs | ✅ |
+| `godot-headless-ci` | Headless import/test/export + GitHub Actions template that releases on tags | ✅ |
+
+#### <img src="https://cdn.simpleicons.org/blender/e87d0d" width="16" height="16" alt=""> `blender`
+
+| Skill | What it does | |
+| --- | --- | :---: |
+| `blender-scene-audit` | N-gons, negative/unapplied scale, missing UVs, non-manifold, tri budgets, missing textures | ✅ |
+| `blender-export-to-engine` | One-command export for Godot (.glb), Unity (.fbx, no -90° rotation), Unreal (.fbx) | ✅ |
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+#### <img src="https://cdn.simpleicons.org/unity/888888" width="16" height="16" alt=""> `unity`
+
+| Skill | What it does | |
+| --- | --- | :---: |
+| `unity-csharp` | C# for the project's real version: Unity 6 renames both ways, legacy Input vs Input System, Cinemachine 2/3, missing packages, fake-null `?.`, `new` MonoBehaviour, per-frame GetComponent/Find | ✅ |
+| `unity-project-hygiene` | Missing/orphan `.meta`, duplicate GUIDs, binary scenes, serialization mode, tracked `Library/` | ✅ |
+| `unity-asmdef-graph` | Assembly graph (Mermaid/Graphviz) + cycles, Editor-only references from player code, unguarded `UnityEditor` | ✅ |
+| `unity-batchmode` | Headless tests and builds with a build script that sets a real exit code | ✅ |
+
+</td>
+<td width="50%" valign="top">
+
+#### <img src="https://cdn.simpleicons.org/unrealengine/888888" width="16" height="16" alt=""> `unreal`
+
+| Skill | What it does | |
+| --- | --- | :---: |
+| `unreal-cpp-gameplay` | UE5 C++ that compiles first time: GC rules, `TObjectPtr`, Enhanced Input, Build.cs modules, replication | |
+| `unreal-project-hygiene` | `.uproject`/modules/targets, `.generated.h` order, raw `UObject*` without `UPROPERTY`, LFS | ✅ |
+
+#### <img src="https://cdn.simpleicons.org/roblox/00a2ff" width="16" height="16" alt=""> `roblox`
+
+| Skill | What it does | |
+| --- | --- | :---: |
+| `roblox-luau` | Modern, secure Luau: where code runs, validated remotes, data stores with `pcall`, typed Luau, Rojo layout | |
+| `roblox-luau-lint` | Scripts that never run, client/server API mix-ups, loops that never yield, deprecated APIs, `require(assetId)` | ✅ |
+
+</td>
+</tr>
+</table>
+
+> [!TIP]
+> The scripts use only the Python standard library (Blender scripts use `bpy`). The Godot,
+> Unity, Unreal and Roblox checkers **don't need the engine installed**, so they run in CI too.
+
+## 🔍 What the checkers catch
+
+Each image is the checker's real output on the repo's test projects. CI regenerates the images
+and fails if they no longer match what the tools print.
 
 <p align="center">
   <img src="docs/demo-unity-asmdef.svg" alt="unity-asmdef-graph finds UnityEditor code that breaks player builds, an Editor folder compiled into a runtime assembly, an Editor-only reference, a platform mismatch and a cyclic reference" width="920">
@@ -76,9 +154,12 @@ images and fails if they no longer match what the tools print.
   <img src="docs/demo-roblox-lint.svg" alt="roblox-luau-lint finds a LocalScript that never runs, LocalPlayer used on the server, a data store used on the client, a loop that never yields and deprecated APIs" width="920">
 </p>
 
-## Install
+## 📦 Install
 
-### Claude Code
+<details open>
+<summary><b>Claude Code</b> (plugin marketplace)</summary>
+
+<br>
 
 ```bash
 claude plugin marketplace add flxnsee/gamedev-toolkit
@@ -86,22 +167,29 @@ claude plugin install godot@gamedev-toolkit   # also: unity, unreal, roblox, ble
 ```
 
 Inside a session: `/plugin marketplace add flxnsee/gamedev-toolkit`, then `/plugin`.
-Install only the engines you use. Skills trigger automatically from their descriptions.
+Skills trigger automatically from their descriptions.
 
-### Any agent that supports Agent Skills (Codex, Cursor, Gemini CLI, ...)
+</details>
+
+<details>
+<summary><b>Codex, Cursor, Gemini CLI</b> and any agent that supports Agent Skills</summary>
+
+<br>
 
 ```bash
 npx skills add flxnsee/gamedev-toolkit
 ```
 
-Or copy a skill folder (for example `plugins/godot/skills/godot-project-lint`)
-into your agent's skills directory. For Claude Code without plugins that's
-`~/.claude/skills/<skill-name>/`. Every skill follows the open
-[Agent Skills specification](https://agentskills.io/specification).
+Or copy a skill folder (for example `plugins/godot/skills/godot-project-lint`) into your
+agent's skills directory. For Claude Code without plugins that's `~/.claude/skills/<skill-name>/`.
+Every skill follows the open [Agent Skills specification](https://agentskills.io/specification).
 
-### Just the scripts
+</details>
 
-In GitHub Actions, pass `--format github` to the Godot linter to annotate findings on the affected files and lines.
+<details>
+<summary><b>Just the scripts</b> (no agent, CI-friendly)</summary>
+
+<br>
 
 ```bash
 python plugins/godot/skills/godot-project-lint/scripts/godot_lint.py path/to/project
@@ -115,67 +203,100 @@ python plugins/roblox/skills/roblox-luau-lint/scripts/luau_lint.py path/to/rojo-
 blender -b model.blend --python plugins/blender/skills/blender-scene-audit/scripts/scene_audit.py
 ```
 
-## Try asking your agent
+In GitHub Actions, pass `--format github` to the Godot linter to annotate findings on the
+affected files and lines.
 
-- "Check this Godot project before I export it"
-- "My Unity references broke after pulling, find out why"
-- "Export the selected Blender objects for Unreal"
-- "Set up Git LFS for this Unreal project"
-- "The jump feels floaty, fix it"
-- "Why does my game drop to 40 FPS when enemies spawn?"
-- "The Unity build fails but it works in the editor"
-- "Write a player controller for my Unity 6 project"
-- "Check the French translation the translator sent back"
-- "What's left before we can launch on Steam?"
-- "My Roblox LocalScript does nothing, why?"
+</details>
 
-## Works with MCP servers
+## 💬 Try asking your agent
 
-The Blender skills run headless with the `blender` CLI **or** inside a live Blender through
-any MCP server that can execute Python (`execute_blender_code`-style tools). They tell the
-agent how to do both. For Roblox games that live only in Studio, `roblox-luau-lint` explains
-how to read scripts through a Roblox Studio MCP server and lint them on disk.
+<table>
+<tr>
+<td valign="top">
 
-## Quality bar
+- *"Check this Godot project before I export it"*
+- *"My Unity references broke after pulling, find out why"*
+- *"Export the selected Blender objects for Unreal"*
+- *"Set up Git LFS for this Unreal project"*
+- *"The jump feels floaty, fix it"*
+- *"Why does my game drop to 40 FPS when enemies spawn?"*
 
-Every skill is checked in CI on Linux, Windows and macOS:
+</td>
+<td valign="top">
 
-- `tools/validate_skills.py` validates every `SKILL.md` against the Agent Skills spec
-  (name, description, size, referenced files exist) and the plugin manifests.
-- `tests/` has fixture projects with planted bugs for Godot, Unity, Unreal, Roblox and
-  translation files. Each checker must find every one and report nothing on the clean files.
-- The Blender audit and all four export presets run against a real Blender in CI.
-- [`evals/`](evals/) measures whether the skills help: 17 realistic tasks, each run by an agent
-  with and without the skills and scored by these checkers. In the published run (3 runs per
-  task), Sonnet solved all 17 either way. Haiku solved 46/51 without the skills and 48/51 with
-  them, and the gap is on the Steam tasks (1/6 without, 5/6 with). CI verifies every task's
-  scoring (the broken project fails, a known-good fix passes, plausible wrong fixes fail)
-  without spending tokens.
+- *"The Unity build fails but it works in the editor"*
+- *"Write a player controller for my Unity 6 project"*
+- *"Check the French translation the translator sent back"*
+- *"What's left before we can launch on Steam?"*
+- *"My Roblox LocalScript does nothing, why?"*
 
-## Roadmap
+</td>
+</tr>
+</table>
+
+## 🔌 Works with MCP servers
+
+The Blender skills run headless with the `blender` CLI **or** inside a live Blender through any
+MCP server that can execute Python (`execute_blender_code`-style tools), and they tell the agent
+how to do both. For Roblox games that live only in Studio, `roblox-luau-lint` explains how to
+read scripts through a Roblox Studio MCP server and lint them on disk.
+
+## ✅ Quality bar
+
+Every skill is checked in CI on **Linux, Windows and macOS**:
+
+- **Spec validation:** `tools/validate_skills.py` checks every `SKILL.md` against the Agent
+  Skills spec (name, description, size, referenced files exist) and the plugin manifests.
+- **Fixture tests:** `tests/` has fixture projects with planted bugs for Godot, Unity, Unreal,
+  Roblox and translation files. Each checker must find every one and report nothing on the clean files.
+- **Real Blender:** the scene audit and all four export presets run against a real Blender in CI.
+- **Evals:** [`evals/`](evals/) measures whether the skills actually help: 17 realistic tasks,
+  each run by an agent with and without the skills and scored by these checkers.
+
+**Published run** (3 runs per task):
+
+| Model | Without skills | With skills | Steam tasks (without → with) |
+| --- | :---: | :---: | :---: |
+| Sonnet | 51 / 51 | 51 / 51 | 6/6 → 6/6 |
+| Haiku | 46 / 51 | **48 / 51** | 1/6 → **5/6** |
+
+CI verifies every task's scoring (the broken project fails, a known-good fix passes, plausible
+wrong fixes fail) without spending tokens.
+
+## 🗺️ Roadmap
+
+**Shipped**
+
+- [x] Roblox (Luau) plugin (0.3.0)
+- [x] `unity-asmdef-graph` (0.2.0)
+- [x] `game-localization`: CSV/PO checks for Godot, Unity Localization and Unreal (0.2.0)
+- [x] `steam-release-checklist` (0.2.0)
+- [x] Eval runner, find-the-problem tasks and published results for Sonnet and Haiku ([`evals/`](evals/#results))
+
+**Next up**
 
 - [ ] `godot-scene-builder`: create scenes and node trees from a spec through Godot's headless API
-- [x] `unity-asmdef-graph` (0.2.0)
 - [ ] `unity-addressables-audit`
 - [ ] `unreal-blueprint-audit` via editor Python
 - [ ] `blender-lod-generator`, `blender-collision-from-mesh`, texture baking presets
-- [x] `game-localization`: CSV/PO checks for Godot, Unity Localization and Unreal (0.2.0)
-- [x] `steam-release-checklist` (0.2.0)
 - [ ] `game-save-system`, `game-input-remapping`
-- [x] Roblox (Luau) plugin (0.3.0)
 - [ ] Bevy, Defold, Phaser, MonoGame plugins
-- [x] Eval runner and 12 with/without-skill tasks ([`evals/`](evals/)), first pilot run
-- [x] Harder eval tasks where the problem isn't named in the prompt
-- [x] Published eval results: 3 runs per task, Sonnet and Haiku ([`evals/`](evals/#results))
 
-Ideas and requests: open an issue. Skills that help most people come first.
+Ideas and requests: [open an issue](https://github.com/flxnsee/gamedev-toolkit/issues). Skills
+that help most people come first.
 
-## Contributing
+## 🤝 Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). The short version: one skill = one focused job, a
-description that says *what and when*, and a script with fixture tests whenever the check
-can be automated.
+See [CONTRIBUTING.md](CONTRIBUTING.md). The short version: **one skill = one focused job**, a
+description that says *what and when*, and a script with fixture tests whenever the check can
+be automated.
 
-## License
+<br>
 
-[MIT](LICENSE)
+<div align="center">
+
+[MIT](LICENSE) · made for people who ship games
+
+<sub>If gamedev-toolkit saved you a broken build, a ⭐ helps others find it.</sub>
+
+</div>
