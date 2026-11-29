@@ -63,7 +63,7 @@ jobs:
 
       - name: Lint (optional, uses tools/godot_lint.py from gamedev-toolkit if present)
         run: |
-          if [ -f tools/godot_lint.py ]; then python3 tools/godot_lint.py "$PROJECT_PATH"; else echo "no linter, skipping"; fi
+          if [ -f tools/godot_lint.py ]; then python3 tools/godot_lint.py "$PROJECT_PATH" --format github; else echo "no linter, skipping"; fi
 
       - name: Import assets
         run: godot --headless --path "$PROJECT_PATH" --import
