@@ -99,6 +99,8 @@ into your agent's skills directory. For Claude Code without plugins that's
 
 ### Just the scripts
 
+In GitHub Actions, pass `--format github` to the Godot linter to annotate findings on the affected files and lines.
+
 ```bash
 python plugins/godot/skills/godot-project-lint/scripts/godot_lint.py path/to/project
 python plugins/unity/skills/unity-project-hygiene/scripts/unity_meta_check.py path/to/project

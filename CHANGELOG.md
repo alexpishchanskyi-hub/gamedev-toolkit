@@ -7,6 +7,7 @@ All notable changes to this project are documented here. Versions follow
 ## [Unreleased]
 
 ### Added
+- The Godot linter can emit GitHub Actions annotations with `--format github`. The headless CI template uses this format.
 - `evals/`: an eval runner (`run_evals.py`) and 12 tasks across Godot, Unity, Unreal,
   localization, Steam and Roblox. Each task is run by an agent with and without the skills
   and scored by the toolkit's checkers. By default it uses headless Claude Code, isolated from

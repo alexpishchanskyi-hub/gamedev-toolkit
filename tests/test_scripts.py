@@ -2,13 +2,17 @@
 from __future__ import annotations
 
 import importlib.util
+import io
 import json
+import os
 import shutil
 import struct
+import subprocess
 import sys
 import tempfile
 import unittest
 import zlib
+from contextlib import redirect_stdout
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -80,6 +84,42 @@ class GodotLintTest(unittest.TestCase):
         # existing, correctly cased references are not reported
         self.assertFalse(self.has("missing-resource", "scenes/main.tscn", 3))
         self.assertFalse(any(f == "scripts/player.gd" and l == 14 for _, f, l in self.found))
+
+    def test_github_format(self):
+        # Invoke the CLI from a checkout with a nested project, as in the CI template.
+        project = FIX / "godot4_project"
+        with tempfile.TemporaryDirectory() as workspace:
+            game = Path(workspace) / "game,%"
+            shutil.copytree(project, game)
+            result = subprocess.run(
+                [sys.executable, godot_lint.__file__, game.name, "--format", "github", "--max", "1"],
+                cwd=workspace, env={**os.environ, "GITHUB_WORKSPACE": workspace},
+                capture_output=True, text=True,
+            )
+        self.assertEqual(result.returncode, 1, result.stderr)
+        lines = result.stdout.splitlines()
+        self.assertEqual(len(lines), len(self.rep["findings"]))
+        self.assertTrue(any(line.startswith("::error file=game%2C%25/scripts/player.gd,line=18,title=gd3-yield::")
+                            for line in lines))
+        self.assertTrue(any(line.startswith("::warning file=game%2C%25/scenes/main.tscn,line=5,title=stale-path::")
+                            for line in lines))
+
+    def test_annotation_escaping_and_file_level_notice(self):
+        finding = {"severity": "info", "code": "note:a,b", "file": "report,%0A:log",
+                   "line": 0, "message": "first: 50%, done\r\nsecond"}
+        self.assertEqual(
+            godot_lint.github_annotation(Path("."), finding),
+            "::notice file=report%2C%250A%3Alog,title=note%3Aa%2Cb::first: 50%25, done%0D%0Asecond",
+        )
+
+    def test_explicit_formats_match_existing_outputs(self):
+        def output(*options):
+            with redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(godot_lint.main([str(FIX / "godot4_project"), *options]), 1)
+            return out.getvalue()
+
+        self.assertEqual(output("--format", "json"), output("--json"))
+        self.assertEqual(output("--format", "text"), output())
 
     def test_cli_exit_codes(self):
         self.assertEqual(godot_lint.main([str(FIX / "godot4_project"), "--json"]), 1)
