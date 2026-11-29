@@ -1,0 +1,91 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &1000
+GameObject:
+  m_ObjectHideFlags: 0
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1001}
+  - component: {fileID: 1002}
+  - component: {fileID: 1003}
+  - component: {fileID: 1004}
+  - component: {fileID: 1005}
+  - component: {fileID: 1006}
+  - component: {fileID: 1007}
+  - component: {fileID: 1008}
+  m_Layer: 8
+  m_Name: Brute
+  m_TagString: Untagged
+  m_IsActive: 1
+--- !u!4 &1001
+Transform:
+  m_GameObject: {fileID: 1000}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &1002
+MeshFilter:
+  m_GameObject: {fileID: 1000}
+  m_Mesh: {fileID: 10208, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!23 &1003
+MeshRenderer:
+  m_GameObject: {fileID: 1000}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 649977e80a474fcc283e4dc1b6ca0de4, type: 2}
+--- !u!195 &1004
+NavMeshAgent:
+  m_GameObject: {fileID: 1000}
+  m_Enabled: 1
+  m_Radius: 0.4
+  m_Speed: 3.5
+  m_StoppingDistance: 0.2
+--- !u!114 &1005
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_GameObject: {fileID: 1000}
+  m_Enabled: 1
+  m_Script: {fileID: 11500000, guid: 4354072fb34229b8cc541a5279bb9b28, type: 3}
+  m_Name: 
+  sightRange: 6
+  sightBlockers:
+    serializedVersion: 2
+    m_Bits: 1
+--- !u!114 &1006
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_GameObject: {fileID: 1000}
+  m_Enabled: 1
+  m_Script: {fileID: 11500000, guid: 16cdef5f0169cc751358c3f115c8feeb, type: 3}
+  m_Name: 
+  maxHealth: 18
+  onDeath:
+    m_PersistentCalls:
+      m_Calls: []
+--- !u!114 &1007
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_GameObject: {fileID: 1000}
+  m_Enabled: 1
+  m_Script: {fileID: 11500000, guid: 6508dfe255feddc0f7e39f167a1975bd, type: 3}
+  m_Name: 
+  runSpeed: 3
+  giveUpAfter: 6
+  weapon: {fileID: 1008}
+--- !u!114 &1008
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_GameObject: {fileID: 1000}
+  m_Enabled: 1
+  m_Script: {fileID: 11500000, guid: 0256e74d63921de070070c3ac61ae225, type: 3}
+  m_Name: 
+  damage: 5
+  cooldown: 1.6
+  range: 2
+  projectilePrefab: {fileID: 0}
+  muzzle: {fileID: 0}
+  targets:
+    serializedVersion: 2
+    m_Bits: 128

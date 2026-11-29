@@ -1,0 +1,17 @@
+{
+  "id": "roblox-publish-review",
+  "title": "Find the script that would hang a live Roblox server",
+  "plugins": ["roblox"],
+  "prompt": "We're publishing this Roblox game this weekend (it's a Rojo project). Review it and fix anything that would break on a live server. Only fix real bugs; don't refactor or restyle code that works.",
+  "hidden": {
+    "files": ["src/server/Services/WeatherService.luau"],
+    "words": ["weather", "loop", "yield", "wait", "timeout", "hang", "freeze", "lag", "infinite"]
+  },
+  "checks": [
+    {"name": "no loop that never yields", "type": "no_findings", "tool": "luau", "codes": ["loop-without-yield"]},
+    {"name": "no Luau errors", "type": "no_findings", "tool": "luau"},
+    {"name": "the weather still changes on its interval", "type": "contains", "file": "src/server/Services/WeatherService.luau",
+     "patterns": ["function\\s+WeatherService\\.Start", "applyWeather\\(", "WEATHER_INTERVAL", "WeatherChanged"]},
+    {"name": "only the broken script changed", "type": "unchanged_except", "files": ["src/server/Services/WeatherService.luau"]}
+  ]
+}

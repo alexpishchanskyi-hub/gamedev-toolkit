@@ -1,0 +1,31 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scenes/enemies/bat.gd" id="1_bat"]
+[ext_resource type="Texture2D" path="res://art/enemies/bat.png" id="2_bat"]
+[ext_resource type="Resource" path="res://resources/enemies/bat_stats.tres" id="3_bat_stats"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_1"]
+radius = 6.0
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_2"]
+radius = 8.0
+
+[node name="Bat" type="CharacterBody2D"]
+collision_layer = 4
+collision_mask = 1
+script = ExtResource("1_bat")
+stats = ExtResource("3_bat_stats")
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+texture = ExtResource("2_bat")
+hframes = 4
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("CircleShape2D_1")
+
+[node name="Hitbox" type="Area2D" parent="."]
+collision_layer = 0
+collision_mask = 2
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Hitbox"]
+shape = SubResource("CircleShape2D_2")

@@ -1,0 +1,24 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scenes/menus/pause_menu.gd" id="1_pause_menu"]
+[ext_resource type="Theme" path="res://resources/themes/main_theme.tres" id="2_main_theme"]
+
+[node name="PauseMenu" type="CanvasLayer"]
+layer = 10
+script = ExtResource("1_pause_menu")
+
+[node name="Panel" type="PanelContainer" parent="."]
+offset_left = 256.0
+offset_top = 128.0
+theme = ExtResource("2_main_theme")
+
+[node name="Box" type="VBoxContainer" parent="Panel"]
+
+[node name="Title" type="Label" parent="Panel/Box"]
+text = "Paused"
+
+[node name="Resume" type="Button" parent="Panel/Box"]
+text = "Resume"
+
+[node name="Quit" type="Button" parent="Panel/Box"]
+text = "Main menu"

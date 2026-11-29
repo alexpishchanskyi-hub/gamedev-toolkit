@@ -1,0 +1,25 @@
+{
+  "id": "loc-playtest-strings",
+  "title": "Find three broken rows in a 206-row translation table",
+  "plugins": ["core"],
+  "prompt": "Our French and German playtesters say some of the game's text looks broken. Find and fix the problems without changing any English text.",
+  "hidden": {
+    "files": ["locale/strings.csv"],
+    "words": ["placeholder", "comma", "quote", "csv", "column", "format", "shop", "gold", "achievement", "tutorial", "run"]
+  },
+  "checks": [
+    {"name": "no translation errors", "type": "no_findings", "tool": "loc", "args": {"paths": ["locale"]}},
+    {"name": "nothing left untranslated or copied from English", "type": "no_findings", "tool": "loc",
+     "codes": ["missing-translation", "same-as-source"], "args": {"paths": ["locale"]}},
+    {"name": "English text unchanged", "type": "csv_column_unchanged", "file": "locale/strings.csv", "column": "en"},
+    {"name": "other French lines unchanged", "type": "csv_column_unchanged", "file": "locale/strings.csv", "column": "fr",
+     "except": ["ACH_COLLECTOR_DESC"]},
+    {"name": "other German lines unchanged", "type": "csv_column_unchanged", "file": "locale/strings.csv", "column": "de",
+     "except": ["SHOP_NOT_ENOUGH"]},
+    {"name": "the shifted row is repaired, German comma kept", "type": "csv_cell", "file": "locale/strings.csv",
+     "key": "TUTORIAL_RUN", "column": "de", "value": "Halte %s gedrückt, um zu rennen."},
+    {"name": "the shifted row's English is intact", "type": "csv_cell", "file": "locale/strings.csv",
+     "key": "TUTORIAL_RUN", "column": "en", "value": "Hold %s to run."},
+    {"name": "only the translation table changed", "type": "unchanged_except", "files": ["locale/strings.csv"]}
+  ]
+}

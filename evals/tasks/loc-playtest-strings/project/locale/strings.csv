@@ -1,0 +1,208 @@
+keys,en,fr,de
+MENU_PLAY,Play,Jouer,Spielen
+MENU_CONTINUE,Continue,Continuer,Fortsetzen
+MENU_SETTINGS,Settings,Paramètres,Einstellungen
+MENU_CREDITS,Credits,Crédits,Mitwirkende
+MENU_QUIT,Quit,Quitter,Beenden
+MENU_BACK,Back,Retour,Zurück
+MENU_RESUME,Resume,Reprendre,Weiter
+MENU_RESTART,Restart level,Recommencer le niveau,Abschnitt neu starten
+MENU_MAIN,Main menu,Menu principal,Hauptmenü
+MENU_CONFIRM_QUIT,Quit to the main menu? Unsaved progress will be lost.,Retourner au menu principal ? La progression non sauvegardée sera perdue.,Zum Hauptmenü zurückkehren? Nicht gespeicherter Fortschritt geht verloren.
+OPT_MUSIC,Music volume,Volume de la musique,Musiklautstärke
+OPT_SFX,Sound effects,Effets sonores,Soundeffekte
+OPT_FULLSCREEN,Fullscreen,Plein écran,Vollbild
+OPT_VSYNC,Vertical sync,Synchronisation verticale,Vertikale Synchronisation
+OPT_LANGUAGE,Language,Langue,Sprache
+OPT_SUBTITLES,Subtitles,Sous-titres,Untertitel
+OPT_SCREEN_SHAKE,Screen shake,Tremblement de l'écran,Bildschirmwackeln
+OPT_TEXT_SPEED,Text speed,Vitesse du texte,Textgeschwindigkeit
+OPT_CONTROLS,Controls,Commandes,Steuerung
+OPT_RESET,Reset to defaults,Rétablir les valeurs par défaut,Auf Standard zurücksetzen
+HUD_COINS,Coins: %d,Pièces : %d,Münzen: %d
+HUD_LEVEL,Stage %d,Niveau %d,Abschnitt %d
+HUD_TIME,Time: %s,Temps : %s,Zeit: %s
+HUD_LIVES,Lives: %d,Vies : %d,Leben: %d
+HUD_KEY_FOUND,You found a key!,Vous avez trouvé une clé !,Du hast einen Schlüssel gefunden!
+HUD_DOOR_LOCKED,This door is locked.,Cette porte est verrouillée.,Diese Tür ist verschlossen.
+HUD_CHECKPOINT,Checkpoint reached,Point de contrôle atteint,Kontrollpunkt erreicht
+HUD_SAVED,Game saved,Partie sauvegardée,Spiel gespeichert
+HUD_PAUSED,Paused,Pause,Pausiert
+HUD_LOW_OIL,Your lantern is running low!,Votre lanterne s'épuise !,Deine Laterne geht bald aus!
+SHOP_TITLE,Shop,Boutique,Laden
+SHOP_BUY,Buy,Acheter,Kaufen
+SHOP_SELL,Sell,Vendre,Verkaufen
+SHOP_PRICE,%d gold,%d pièces d'or,%d Gold
+SHOP_NOT_ENOUGH,You need %d more gold.,Il vous faut encore %d pièces d'or.,Du brauchst mehr Gold.
+SHOP_BOUGHT,You bought {item}.,Vous avez acheté {item}.,Du hast {item} gekauft.
+SHOP_SOLD,You sold {item} for {price} gold.,Vous avez vendu {item} pour {price} pièces d'or.,Du hast {item} für {price} Gold verkauft.
+SHOP_BAG_FULL,Your bag is full.,Votre sac est plein.,Deine Tasche ist voll.
+SHOP_CONFIRM,Buy {item} for {price} gold?,Acheter {item} pour {price} pièces d'or ?,{item} für {price} Gold kaufen?
+SHOP_SOLD_OUT,Sold out,Épuisé,Ausverkauft
+DIALOG_CONTINUE,Press %s to continue,Appuyez sur %s pour continuer,"Drücke %s, um fortzufahren"
+TUTORIAL_MOVE,Use %s and %s to move.,Utilisez %s et %s pour vous déplacer.,"Benutze %s und %s, um dich zu bewegen."
+TUTORIAL_JUMP,Press %s to jump.,Appuyez sur %s pour sauter.,Drücke %s zum Springen.
+TUTORIAL_RUN,Hold %s to run.,Maintenez %s pour courir.,Halte %s gedrückt, um zu rennen.
+TUTORIAL_LANTERN,Your lantern burns oil in dark places.,Votre lanterne brûle de l'huile dans le noir.,Deine Laterne verbraucht im Dunkeln Öl.
+TUTORIAL_STOMP,Jump on enemies to defeat them.,Sautez sur les ennemis pour les vaincre.,"Spring auf Gegner, um sie zu besiegen."
+TUTORIAL_DOOR,Find the key to open the door.,Trouvez la clé pour ouvrir la porte.,"Finde den Schlüssel, um die Tür zu öffnen."
+TUTORIAL_SIGN,Press %s to read signs.,Appuyez sur %s pour lire les panneaux.,"Drücke %s, um Schilder zu lesen."
+GAME_OVER,Game over,Partie terminée,Spiel vorbei
+GAME_OVER_RETRY,Try again?,Réessayer ?,Noch einmal versuchen?
+LEVEL_COMPLETE,Stage complete!,Niveau terminé !,Abschnitt geschafft!
+LEVEL_COINS_SUMMARY,Coins collected: {got} of {total},Pièces ramassées : {got} sur {total},Gesammelte Münzen: {got} von {total}
+LEVEL_TIME_SUMMARY,Your time: {time},Votre temps : {time},Deine Zeit: {time}
+LEVEL_NEW_RECORD,New record!,Nouveau record !,Neuer Rekord!
+SAVE_SLOT,Slot %d,Emplacement %d,Speicherplatz %d
+SAVE_EMPTY,Empty,Vide,Leer
+SAVE_OVERWRITE,Overwrite this save?,Écraser cette sauvegarde ?,Diesen Spielstand überschreiben?
+SAVE_DELETE,Delete save,Supprimer la sauvegarde,Spielstand löschen
+SAVE_LAST_PLAYED,Last played: {date},Dernière partie : {date},Zuletzt gespielt: {date}
+CREDITS_DESIGN,Game design,Conception,Spieldesign
+CREDITS_ART,Art,Graphismes,Grafik
+CREDITS_MUSIC,Music,Musique,Musik
+CREDITS_THANKS,Thanks for playing!,Merci d'avoir joué !,Danke fürs Spielen!
+ERROR_SAVE_FAILED,Could not save the game: {reason},Impossible de sauvegarder la partie : {reason},Spiel konnte nicht gespeichert werden: {reason}
+ERROR_LOAD_FAILED,Could not load the save file.,Impossible de charger la sauvegarde.,Der Spielstand konnte nicht geladen werden.
+PAD_DISCONNECTED,Controller disconnected,Manette déconnectée,Controller getrennt
+PAD_RECONNECT,Reconnect your controller to continue.,Reconnectez votre manette pour continuer.,"Verbinde deinen Controller erneut, um fortzufahren."
+NPC_MINER_HELLO,Careful down there. The tunnels go deeper than anyone mapped.,Prudence là-dessous. Les tunnels descendent plus loin que nos cartes.,"Vorsicht da unten. Die Tunnel reichen tiefer, als irgendwer kartiert hat."
+NPC_MINER_OIL,Bring me {count} spider silk and I'll fill your lantern.,Rapporte-moi {count} fils d'araignée et je remplirai ta lanterne.,Bring mir {count} Spinnenseide und ich fülle deine Laterne.
+NPC_MINER_THANKS,That'll do. Off you go.,Ça ira. Vas-y.,Das reicht. Los mit dir.
+NPC_MERCHANT_HELLO,"Lanterns, oil, keys. Take a look.","Lanternes, huile, clés. Jetez un œil.","Laternen, Öl, Schlüssel. Schau dich um."
+NPC_MERCHANT_BYE,Come back with more gold.,Revenez avec plus d'or.,Komm mit mehr Gold wieder.
+NPC_HERMIT_HELLO,Nobody comes this far. What do you want?,Personne ne vient jusqu'ici. Que veux-tu ?,So weit kommt niemand. Was willst du?
+NPC_HERMIT_GATE,The gate opens for whoever carries the old key.,La porte s'ouvre pour qui porte la vieille clé.,"Das Tor öffnet sich für den, der den alten Schlüssel trägt."
+NPC_CHILD_LOST,Have you seen my cat? She ran into the cellar.,Tu as vu mon chat ? Elle s'est enfuie dans la cave.,Hast du meine Katze gesehen? Sie ist in den Keller gelaufen.
+NPC_CHILD_FOUND,"You found her! Here, take this.","Tu l'as retrouvée ! Tiens, prends ça.","Du hast sie gefunden! Hier, nimm das."
+NPC_GUARD_STOP,Halt. The mill is closed after dark.,Halte. Le moulin est fermé la nuit.,Halt. Die Mühle ist nach Einbruch der Dunkelheit geschlossen.
+ITEM_RUSTY_SWORD_NAME,Rusty Sword,Épée rouillée,Rostiges Schwert
+ITEM_RUSTY_SWORD_DESC,Deals {damage} damage.,Inflige {damage} points de dégâts.,Verursacht {damage} Schaden.
+ITEM_IRON_SWORD_NAME,Iron Sword,Épée en fer,Eisenschwert
+ITEM_IRON_SWORD_DESC,Deals {damage} damage.,Inflige {damage} points de dégâts.,Verursacht {damage} Schaden.
+ITEM_OAK_BOW_NAME,Oak Bow,Arc en chêne,Eichenbogen
+ITEM_OAK_BOW_DESC,Deals {damage} damage.,Inflige {damage} points de dégâts.,Verursacht {damage} Schaden.
+ITEM_HUNTING_BOW_NAME,Hunting Bow,Arc de chasse,Jagdbogen
+ITEM_HUNTING_BOW_DESC,Deals {damage} damage.,Inflige {damage} points de dégâts.,Verursacht {damage} Schaden.
+ITEM_THROWING_KNIVES_NAME,Throwing Knives,Couteaux de lancer,Wurfmesser
+ITEM_THROWING_KNIVES_DESC,Deals {damage} damage.,Inflige {damage} points de dégâts.,Verursacht {damage} Schaden.
+ITEM_WAR_HAMMER_NAME,War Hammer,Marteau de guerre,Kriegshammer
+ITEM_WAR_HAMMER_DESC,Deals {damage} damage.,Inflige {damage} points de dégâts.,Verursacht {damage} Schaden.
+ITEM_LEATHER_CAP_NAME,Leather Cap,Bonnet de cuir,Lederkappe
+ITEM_LEATHER_CAP_DESC,Blocks {armor} damage per hit.,Bloque {armor} points de dégâts par coup.,Blockt {armor} Schaden pro Treffer.
+ITEM_IRON_HELMET_NAME,Iron Helmet,Casque en fer,Eisenhelm
+ITEM_IRON_HELMET_DESC,Blocks {armor} damage per hit.,Bloque {armor} points de dégâts par coup.,Blockt {armor} Schaden pro Treffer.
+ITEM_PADDED_VEST_NAME,Padded Vest,Gilet rembourré,Gepolsterte Weste
+ITEM_PADDED_VEST_DESC,Blocks {armor} damage per hit.,Bloque {armor} points de dégâts par coup.,Blockt {armor} Schaden pro Treffer.
+ITEM_CHAIN_MAIL_NAME,Chain Mail,Cotte de mailles,Kettenhemd
+ITEM_CHAIN_MAIL_DESC,Blocks {armor} damage per hit.,Bloque {armor} points de dégâts par coup.,Blockt {armor} Schaden pro Treffer.
+ITEM_WOODEN_SHIELD_NAME,Wooden Shield,Bouclier en bois,Holzschild
+ITEM_WOODEN_SHIELD_DESC,Blocks {armor} damage per hit.,Bloque {armor} points de dégâts par coup.,Blockt {armor} Schaden pro Treffer.
+ITEM_IRON_SHIELD_NAME,Iron Shield,Bouclier en fer,Eisenschild
+ITEM_IRON_SHIELD_DESC,Blocks {armor} damage per hit.,Bloque {armor} points de dégâts par coup.,Blockt {armor} Schaden pro Treffer.
+ITEM_BAT_WING_NAME,Bat Wing,Aile de chauve-souris,Fledermausflügel
+ITEM_BAT_WING_DESC,Crafting material. Sells for %d gold.,Matériau d'artisanat. Se vend %d pièces d'or.,Handwerksmaterial. Verkaufspreis: %d Gold.
+ITEM_SLIME_GEL_NAME,Slime Gel,Gelée de slime,Schleimgel
+ITEM_SLIME_GEL_DESC,Crafting material. Sells for %d gold.,Matériau d'artisanat. Se vend %d pièces d'or.,Handwerksmaterial. Verkaufspreis: %d Gold.
+ITEM_SPIDER_SILK_NAME,Spider Silk,Fil d'araignée,Spinnenseide
+ITEM_SPIDER_SILK_DESC,Crafting material. Sells for %d gold.,Matériau d'artisanat. Se vend %d pièces d'or.,Handwerksmaterial. Verkaufspreis: %d Gold.
+ITEM_OLD_BONE_NAME,Old Bone,Vieil os,Alter Knochen
+ITEM_OLD_BONE_DESC,Crafting material. Sells for %d gold.,Matériau d'artisanat. Se vend %d pièces d'or.,Handwerksmaterial. Verkaufspreis: %d Gold.
+ITEM_IRON_ORE_NAME,Iron Ore,Minerai de fer,Eisenerz
+ITEM_IRON_ORE_DESC,Crafting material. Sells for %d gold.,Matériau d'artisanat. Se vend %d pièces d'or.,Handwerksmaterial. Verkaufspreis: %d Gold.
+ITEM_GLOW_MOSS_NAME,Glow Moss,Mousse luisante,Leuchtmoos
+ITEM_GLOW_MOSS_DESC,Crafting material. Sells for %d gold.,Matériau d'artisanat. Se vend %d pièces d'or.,Handwerksmaterial. Verkaufspreis: %d Gold.
+ITEM_CAVE_CRYSTAL_NAME,Cave Crystal,Cristal des cavernes,Höhlenkristall
+ITEM_CAVE_CRYSTAL_DESC,Crafting material. Sells for %d gold.,Matériau d'artisanat. Se vend %d pièces d'or.,Handwerksmaterial. Verkaufspreis: %d Gold.
+ITEM_OWL_FEATHER_NAME,Owl Feather,Plume de hibou,Eulenfeder
+ITEM_OWL_FEATHER_DESC,Crafting material. Sells for %d gold.,Matériau d'artisanat. Se vend %d pièces d'or.,Handwerksmaterial. Verkaufspreis: %d Gold.
+ITEM_HEALTH_POTION_NAME,Health Potion,Potion de soin,Heiltrank
+ITEM_HEALTH_POTION_DESC,Restores {amount} health.,Rend {amount} points de vie.,Stellt {amount} Lebenspunkte wieder her.
+ITEM_BIG_POTION_NAME,Large Health Potion,Grande potion de soin,Großer Heiltrank
+ITEM_BIG_POTION_DESC,Restores all of your health.,Rend tous vos points de vie.,Stellt alle Lebenspunkte wieder her.
+ITEM_LANTERN_OIL_NAME,Lantern Oil,Huile de lanterne,Laternenöl
+ITEM_LANTERN_OIL_DESC,Fills your lantern by {amount}%.,Remplit votre lanterne de {amount} %.,Füllt deine Laterne um {amount} %.
+ITEM_ANTIDOTE_NAME,Antidote,Contrepoison,Gegengift
+ITEM_ANTIDOTE_DESC,Cures spider poison.,Soigne le poison d'araignée.,Heilt Spinnengift.
+ITEM_SPEED_TONIC_NAME,Speed Tonic,Tonique de vitesse,Tempotrank
+ITEM_SPEED_TONIC_DESC,Run faster for {seconds} seconds.,Courez plus vite pendant {seconds} secondes.,Lauf {seconds} Sekunden lang schneller.
+ITEM_BRONZE_KEY_NAME,Bronze Key,Clé de bronze,Bronzeschlüssel
+ITEM_BRONZE_KEY_DESC,Opens a door in the Old Mill.,Ouvre une porte du Vieux Moulin.,Öffnet eine Tür in der Alten Mühle.
+ITEM_SILVER_KEY_NAME,Silver Key,Clé d'argent,Silberschlüssel
+ITEM_SILVER_KEY_DESC,Opens the gate to the Spider Nest.,Ouvre la grille du Nid d'araignées.,Öffnet das Tor zum Spinnennest.
+ITEM_OLD_MAP_NAME,Old Map,Vieille carte,Alte Karte
+ITEM_OLD_MAP_DESC,Shows the tunnels below the mill.,Montre les tunnels sous le moulin.,Zeigt die Tunnel unter der Mühle.
+ITEM_LETTER_NAME,Miner's Letter,Lettre du mineur,Brief des Bergmanns
+ITEM_LETTER_DESC,Addressed to someone in the village.,Adressée à quelqu'un du village.,An jemanden im Dorf adressiert.
+ITEM_CAT_NAME,Lost Cat,Chat perdu,Verlorene Katze
+ITEM_CAT_DESC,She doesn't want to be carried.,Elle ne veut pas qu'on la porte.,Sie will nicht getragen werden.
+ACH_FIRST_STEPS_TITLE,First Steps,Premiers pas,Erste Schritte
+ACH_FIRST_STEPS_DESC,Finish the first stage.,Terminez le premier niveau.,Schließe den ersten Abschnitt ab.
+ACH_COLLECTOR_TITLE,Collector,Collectionneur,Sammler
+ACH_COLLECTOR_DESC,Collect {count} coins.,Ramassez {nombre} pièces.,Sammle {count} Münzen.
+ACH_HOARDER_TITLE,Hoarder,Thésauriseur,Hamsterer
+ACH_HOARDER_DESC,Have {count} gold at once.,Possédez {count} pièces d'or en même temps.,Besitze {count} Gold auf einmal.
+ACH_STOMPER_TITLE,Stomper,Écraseur,Stampfer
+ACH_STOMPER_DESC,Defeat {count} enemies by jumping on them.,Vainquez {count} ennemis en leur sautant dessus.,"Besiege {count} Gegner, indem du auf sie springst."
+ACH_UNTOUCHED_TITLE,Untouched,Intouchable,Unberührt
+ACH_UNTOUCHED_DESC,Finish a stage without taking damage.,Terminez un niveau sans subir de dégâts.,Schließe einen Abschnitt ohne Schaden ab.
+ACH_NIGHT_OWL_TITLE,Night Owl,Oiseau de nuit,Nachteule
+ACH_NIGHT_OWL_DESC,Finish a dark stage with your lantern above half.,Terminez un niveau sombre avec la lanterne à plus de moitié.,Schließe einen dunklen Abschnitt mit mehr als halb voller Laterne ab.
+ACH_SPEEDRUNNER_TITLE,Speedrunner,Sprinteur,Tempomacher
+ACH_SPEEDRUNNER_DESC,Finish any stage in under {seconds} seconds.,Terminez un niveau en moins de {seconds} secondes.,Schließe einen Abschnitt in unter {seconds} Sekunden ab.
+ACH_ARACHNOPHOBE_TITLE,Spider Squasher,Écraseur d'araignées,Spinnenschreck
+ACH_ARACHNOPHOBE_DESC,Defeat {count} spiders.,Vainquez {count} araignées.,Besiege {count} Spinnen.
+ACH_BONE_COLLECTOR_TITLE,Bone Collector,Collectionneur d'os,Knochensammler
+ACH_BONE_COLLECTOR_DESC,Pick up {count} old bones.,Ramassez {count} vieux os.,Sammle {count} alte Knochen.
+ACH_LOCKSMITH_TITLE,Locksmith,Serrurier,Schlosser
+ACH_LOCKSMITH_DESC,Open every locked door.,Ouvrez toutes les portes verrouillées.,Öffne jede verschlossene Tür.
+ACH_CAT_PERSON_TITLE,Cat Person,Ami des chats,Katzenfreund
+ACH_CAT_PERSON_DESC,Bring the lost cat home.,Ramenez le chat perdu.,Bring die verlorene Katze nach Hause.
+ACH_SHOPAHOLIC_TITLE,Shopaholic,Accro du shopping,Kaufsüchtig
+ACH_SHOPAHOLIC_DESC,Buy {count} items.,Achetez {count} objets.,Kaufe {count} Gegenstände.
+ACH_HERMITS_FRIEND_TITLE,Hermit's Friend,Ami de l'ermite,Freund des Einsiedlers
+ACH_HERMITS_FRIEND_DESC,Talk to the hermit {count} times.,Parlez {count} fois à l'ermite.,Sprich {count}-mal mit dem Einsiedler.
+ACH_NO_LIGHT_TITLE,Lights Out,Extinction des feux,Licht aus
+ACH_NO_LIGHT_DESC,Run out of lantern oil.,Tombez à court d'huile.,Lass deine Laterne ausgehen.
+ACH_SURVIVOR_TITLE,Survivor,Survivant,Überlebender
+ACH_SURVIVOR_DESC,Finish a stage with one heart left.,Terminez un niveau avec un seul cœur.,Schließe einen Abschnitt mit nur einem Herz ab.
+ACH_EXPLORER_TITLE,Explorer,Explorateur,Entdecker
+ACH_EXPLORER_DESC,Read every sign.,Lisez tous les panneaux.,Lies jedes Schild.
+ACH_CRAFTER_TITLE,Crafter,Artisan,Handwerker
+ACH_CRAFTER_DESC,Sell {count} crafting materials.,Vendez {count} matériaux d'artisanat.,Verkaufe {count} Handwerksmaterialien.
+ACH_PERFECTIONIST_TITLE,Perfectionist,Perfectionniste,Perfektionist
+ACH_PERFECTIONIST_DESC,Collect every coin in a stage.,Ramassez toutes les pièces d'un niveau.,Sammle alle Münzen eines Abschnitts.
+ACH_GATEKEEPER_TITLE,Gatekeeper,Gardien,Torwächter
+ACH_GATEKEEPER_DESC,Open the Lantern Gate.,Ouvrez la Porte de la lanterne.,Öffne das Laternentor.
+ACH_COMPLETIONIST_TITLE,Lantern Bearer,Porte-lanterne,Laternenträger
+ACH_COMPLETIONIST_DESC,Unlock every other achievement.,Débloquez tous les autres succès.,Schalte alle anderen Erfolge frei.
+LEVEL_01_NAME,Mossy Path,Sentier moussu,Moosiger Pfad
+LEVEL_01_INTRO,A quiet start. Mind the slimes.,Un début calme. Attention aux slimes.,Ein ruhiger Anfang. Pass auf die Schleime auf.
+LEVEL_02_NAME,Hollow Oaks,Chênes creux,Hohle Eichen
+LEVEL_02_INTRO,Bats nest in the old trees.,Des chauves-souris nichent dans les vieux arbres.,In den alten Bäumen nisten Fledermäuse.
+LEVEL_03_NAME,Old Mill,Vieux Moulin,Alte Mühle
+LEVEL_03_INTRO,The miller lost a key somewhere.,Le meunier a perdu une clé quelque part.,Der Müller hat irgendwo einen Schlüssel verloren.
+LEVEL_04_NAME,Root Cellar,Cave à racines,Wurzelkeller
+LEVEL_04_INTRO,Your first dark place. Watch the oil.,Votre premier lieu sombre. Surveillez l'huile.,Dein erster dunkler Ort. Achte auf das Öl.
+LEVEL_05_NAME,Dripping Tunnels,Tunnels suintants,Tropfende Tunnel
+LEVEL_05_INTRO,Something moves on the ceiling.,Quelque chose bouge au plafond.,An der Decke bewegt sich etwas.
+LEVEL_06_NAME,Spider Nest,Nid d'araignées,Spinnennest
+LEVEL_06_INTRO,Don't stand still.,Ne restez pas immobile.,Bleib nicht stehen.
+LEVEL_07_NAME,Bone Gallery,Galerie des os,Knochengalerie
+LEVEL_07_INTRO,The skeletons remember the miners.,Les squelettes se souviennent des mineurs.,Die Skelette erinnern sich an die Bergleute.
+LEVEL_08_NAME,Lantern Gate,Porte de la lanterne,Laternentor
+LEVEL_08_INTRO,The way out is through the gate.,La sortie passe par la porte.,Der Weg hinaus führt durch das Tor.
+LEVEL_09_NAME,Sunken Chapel,Chapelle engloutie,Versunkene Kapelle
+LEVEL_09_INTRO,The water is rising.,L'eau monte.,Das Wasser steigt.
+LEVEL_10_NAME,Glow Caverns,Grottes luisantes,Leuchthöhlen
+LEVEL_10_INTRO,The moss gives off its own light.,La mousse émet sa propre lumière.,Das Moos leuchtet von selbst.
+LEVEL_11_NAME,Crystal Shaft,Puits de cristal,Kristallschacht
+LEVEL_11_INTRO,A long way down.,Une longue descente.,Ein langer Weg nach unten.
+LEVEL_12_NAME,Forgotten Forge,Forge oubliée,Vergessene Schmiede
+LEVEL_12_INTRO,The fires never went out.,Les feux ne se sont jamais éteints.,Die Feuer sind nie erloschen.
+LEVEL_13_NAME,Echo Hall,Salle des échos,Echohalle
+LEVEL_13_INTRO,Every step is heard.,Chaque pas s'entend.,Jeder Schritt ist zu hören.
+LEVEL_14_NAME,Deep Roots,Racines profondes,Tiefe Wurzeln
+LEVEL_14_INTRO,The forest reaches even here.,La forêt arrive jusqu'ici.,Der Wald reicht bis hierher.
+LEVEL_15_NAME,Hollow Heart,Cœur creux,Hohles Herz
+LEVEL_15_INTRO,The end of the tunnels.,Le bout des tunnels.,Das Ende der Tunnel.

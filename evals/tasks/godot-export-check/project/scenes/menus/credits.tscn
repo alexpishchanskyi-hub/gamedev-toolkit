@@ -1,0 +1,38 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scenes/menus/credits.gd" id="1_credits"]
+[ext_resource type="Theme" path="res://resources/themes/main_theme.tres" id="2_main_theme"]
+
+[node name="Credits" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+theme = ExtResource("2_main_theme")
+script = ExtResource("1_credits")
+
+[node name="Lines" type="VBoxContainer" parent="."]
+offset_left = 220.0
+offset_top = 360.0
+
+[node name="Line1" type="Label" parent="Lines"]
+text = "Lantern Hollow"
+horizontal_alignment = 1
+
+[node name="Line2" type="Label" parent="Lines"]
+text = ""
+horizontal_alignment = 1
+
+[node name="Line3" type="Label" parent="Lines"]
+text = "Design and code"
+horizontal_alignment = 1
+
+[node name="Line4" type="Label" parent="Lines"]
+text = "The Hollow Team"
+horizontal_alignment = 1
+
+[node name="Line5" type="Label" parent="Lines"]
+text = ""
+horizontal_alignment = 1
+
+[node name="Line6" type="Label" parent="Lines"]
+text = "Thanks for playing!"
+horizontal_alignment = 1

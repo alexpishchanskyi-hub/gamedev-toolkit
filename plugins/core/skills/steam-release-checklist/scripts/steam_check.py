@@ -210,7 +210,8 @@ def excluded(rel: str, patterns: list[str]) -> bool:
     for p in patterns:
         p = p.replace("\\", "/").strip().strip("/").lower()
         target = rel_l if "/" in p else rel_l.rsplit("/", 1)[-1]
-        if fnmatch.fnmatchcase(target, p):
+        # A wildcard also spans folders, so "*_DoNotShip*" excludes everything inside such a folder.
+        if fnmatch.fnmatchcase(target, p) or fnmatch.fnmatchcase(rel_l, p):
             return True
     return False
 

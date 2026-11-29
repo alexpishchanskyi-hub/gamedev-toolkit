@@ -148,7 +148,7 @@ def check(root: Path) -> dict:
         findings.append(Finding("warning", "no-gitignore", ".gitignore", "No .gitignore: Library/, Temp/ and Logs/ will be committed."))
     else:
         gtext = gi.read_text(encoding="utf-8", errors="replace").lower()
-        if "library" not in gtext:
+        if "library" not in re.sub(r"\[([a-z])\1\]", r"\1", gtext):  # Unity's template writes /[Ll]ibrary/
             findings.append(Finding("warning", "gitignore-library", rel(gi) if gi.is_relative_to(root) else str(gi),
                                     ".gitignore does not mention Library/."))
         if re.search(r"^\s*\*\.meta\s*$", gtext, re.M):

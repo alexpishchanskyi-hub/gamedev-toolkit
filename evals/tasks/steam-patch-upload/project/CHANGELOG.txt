@@ -1,0 +1,5 @@
+Ashfall 1.2.0
+- New: mod support (StreamingAssets/Mods)
+- New: Spanish and Japanese text
+- Fixed: crash when loading a save from 1.0
+- Fixed: controller rumble stuck on after pausing

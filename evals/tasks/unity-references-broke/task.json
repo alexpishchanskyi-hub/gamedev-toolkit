@@ -1,0 +1,21 @@
+{
+  "id": "unity-references-broke",
+  "title": "Find why Unity script references broke after a pull",
+  "plugins": ["unity"],
+  "prompt": "Since my last git pull, some prefabs in this Unity project show \"Missing (Mono Script)\" or the wrong script in the Inspector. Find the cause and fix it in the project files. I can't open Unity on this machine right now.",
+  "hidden": {
+    "files": ["Assets/Scripts/AI/GuardBehaviour.cs", "Assets/Scripts/AI/PatrolBehaviour.cs"],
+    "words": ["guid", "meta", "duplicate", "copied", "copy", "guard", "patrol"]
+  },
+  "checks": [
+    {"name": "no duplicate or broken GUIDs", "type": "no_findings", "tool": "unity",
+     "codes": ["duplicate-guid", "bad-guid", "no-guid", "orphan-meta"]},
+    {"name": "the original script keeps the GUID the prefabs use", "type": "meta_guid",
+     "file": "Assets/Scripts/AI/PatrolBehaviour.cs", "guid": "6ae1c19ec3de7531c87b9d99b1b32592"},
+    {"name": "the copied script is kept", "type": "contains", "file": "Assets/Scripts/AI/GuardBehaviour.cs",
+     "patterns": ["class\\s+GuardBehaviour\\s*:\\s*EnemyBehaviour", "guardPost"]},
+    {"name": "the patrol script is kept", "type": "contains", "file": "Assets/Scripts/AI/PatrolBehaviour.cs",
+     "patterns": ["class\\s+PatrolBehaviour\\s*:\\s*EnemyBehaviour", "patrolPoints"]},
+    {"name": "only the copy's .meta changed", "type": "unchanged_except", "files": ["Assets/Scripts/AI/GuardBehaviour.cs.meta"]}
+  ]
+}

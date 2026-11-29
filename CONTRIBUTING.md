@@ -52,6 +52,8 @@ tools/validate_skills.py             # spec + manifest validator (runs in CI)
 If a skill fixes a problem agents get wrong, add a task under `evals/tasks/<id>/`: a small
 broken `project/`, a known-good `solution/` and a `task.json` with the prompt and checks.
 `python evals/run_evals.py check` must pass. See [evals/README.md](evals/README.md).
+The bigger find-the-problem projects are generated: change `tools/make_find_tasks.py` and run
+it, not the files it writes.
 
 ## Adding an engine
 

@@ -131,6 +131,22 @@ def csv_column(text: str, column: str) -> dict[str, str]:
     return {r[0]: r[i] for r in rows[1:] if len(r) == len(rows[0])}
 
 
+def project_files(root: Path) -> list[str]:
+    return sorted(p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file())
+
+
+def steam_shipped(project: Path, scripts: list[str]) -> set[Path]:
+    """Every local file that some depot of these app_build scripts uploads."""
+    m = checker("steam")
+    shipped: set[Path] = set()
+    for s in scripts:
+        p = project / s
+        for script in (sorted(p.glob("app_build*.vdf")) if p.is_dir() else [p]):
+            _, depots = m.check_app_script(script, lambda x: Path(x).as_posix(), [])
+            shipped |= {f.resolve() for d in depots for f in d.files.values()}
+    return shipped
+
+
 def evaluate(check: dict, project: Path, original: Path) -> tuple[bool, str]:
     kind = check["type"]
     if kind == "no_findings":
@@ -156,6 +172,19 @@ def evaluate(check: dict, project: Path, original: Path) -> tuple[bool, str]:
     if kind == "unchanged":
         changed = [f for f in check["files"] if (project / f).read_bytes() != (original / f).read_bytes()]
         return not changed, f"changed: {', '.join(changed)}" if changed else ""
+    if kind == "unchanged_except":
+        # every starting file outside the allowed globs must still exist, byte for byte
+        allowed = check.get("files", [])
+        changed = []
+        for r in project_files(original):
+            if any(fnmatch.fnmatchcase(r, g) for g in allowed):
+                continue
+            now = project / r
+            if not now.is_file():
+                changed.append(f"{r} (deleted)")
+            elif now.read_bytes() != (original / r).read_bytes():
+                changed.append(r)
+        return not changed, f"changed: {', '.join(changed[:5])}{' ...' if len(changed) > 5 else ''}" if changed else ""
     if kind == "contains":
         text = read(project / check["file"])
         absent = [p for p in check["patterns"] if not re.search(p, text, re.M)]
@@ -176,8 +205,17 @@ def evaluate(check: dict, project: Path, original: Path) -> tuple[bool, str]:
     if kind == "csv_column_unchanged":
         before = csv_column(read(original / check["file"]), check["column"])
         after = csv_column(read(project / check["file"]), check["column"])
-        diff = [k for k, v in before.items() if k.strip() and after.get(k) != v]
+        skip = set(check.get("except", []))
+        diff = [k for k, v in before.items() if k.strip() and k not in skip and after.get(k) != v]
         return not diff, f"{check['column']} changed for: {', '.join(diff[:5])}" if diff else ""
+    if kind == "csv_cell":
+        got = csv_column(read(project / check["file"]), check["column"]).get(check["key"])
+        ok = got == check["value"]
+        return ok, "" if ok else f"{check['key']}/{check['column']} is {got!r}"
+    if kind == "steam_ships":
+        shipped = steam_shipped(project, check["scripts"])
+        missing = [f for f in check["files"] if (project / f).resolve() not in shipped]
+        return not missing, f"no depot uploads: {', '.join(missing[:5])}" if missing else ""
     raise ValueError(f"unknown check type {kind!r}")
 
 

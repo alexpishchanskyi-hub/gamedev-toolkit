@@ -1,0 +1,13 @@
+"AppBuild"
+{
+	"AppID" "2208310"
+	"Desc" "Patch 1.2.0"
+	"ContentRoot" "..\..\build\"
+	"BuildOutput" "..\output\"
+	"SetLive" "beta"
+	"Depots"
+	{
+		"2208311" "depot_build_2208311.vdf"
+		"2208312" "depot_build_2208312.vdf"
+	}
+}

@@ -212,6 +212,19 @@ class UnityCheckTest(unittest.TestCase):
     def test_not_unity(self):
         self.assertEqual(unity_check.main([str(FIX / "godot4_project")]), 2)
 
+    def test_gitignore_with_case_classes(self):
+        # Unity's own .gitignore template writes /[Ll]ibrary/, which does ignore Library/
+        with tempfile.TemporaryDirectory() as tmp:
+            proj = Path(tmp)
+            (proj / "Assets").mkdir()
+            (proj / "ProjectSettings").mkdir()
+            (proj / ".gitignore").write_text("/[Ll]ibrary/\n/[Tt]emp/\n")
+            found = {f["code"] for f in unity_check.check(proj)["findings"]}
+            self.assertNotIn("gitignore-library", found)
+            (proj / ".gitignore").write_text("/[Tt]emp/\n")
+            found = {f["code"] for f in unity_check.check(proj)["findings"]}
+            self.assertIn("gitignore-library", found)
+
 
 class AsmdefGraphTest(unittest.TestCase):
     PROJECT = FIX / "unity_asmdef_project"
@@ -469,6 +482,16 @@ class SteamCheckTest(unittest.TestCase):
         self.assertIn("linux/", unmapped)   # linux/data/game.pck: depot 1002 has no Recursive
         self.assertIn("stray/", unmapped)
         self.assertNotIn("windows/", unmapped)  # MyGame.pdb was excluded on purpose, not forgotten
+
+    def test_exclusion_wildcards_span_folders(self):
+        excluded = steam_check.excluded
+        burst = "MyGame_BurstDebugInformation_DoNotShip/lib_burst_generated.txt"
+        self.assertTrue(excluded(burst, ["*_DoNotShip*"]))
+        self.assertTrue(excluded(burst, ["*_BurstDebugInformation_DoNotShip/*"]))
+        self.assertTrue(excluded("Data/Mods/x/build.log", ["*.log"]))
+        self.assertTrue(excluded("sub/steam_appid.txt", ["steam_appid.txt"]))  # a bare name matches in any folder
+        self.assertFalse(excluded("Game_Data/Logs/output.txt", ["Logs"]))       # but doesn't exclude a folder
+        self.assertFalse(excluded("Game_Data/level0", ["*.log"]))
 
     def test_clean_app(self):
         rep = steam_check.check([self.STEAM / "scripts/clean"])

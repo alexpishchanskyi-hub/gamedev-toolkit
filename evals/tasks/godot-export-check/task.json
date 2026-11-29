@@ -1,0 +1,17 @@
+{
+  "id": "godot-export-check",
+  "title": "Find what breaks the export in an 87-file Godot project",
+  "plugins": ["godot"],
+  "prompt": "We're exporting release builds of this Godot 4 game tomorrow. Go through the project and fix anything that would break the exported game. Only fix real problems; don't refactor code that works.",
+  "hidden": {
+    "files": ["scenes/levels/level_06.tscn", "scenes/enemies/spider.tscn"],
+    "words": ["case", "capital", "upper", "lower", "spider", "level 6", "linux", "path", "rename"]
+  },
+  "checks": [
+    {"name": "no letter-case path bugs", "type": "no_findings", "tool": "godot", "codes": ["path-case"]},
+    {"name": "no project errors", "type": "no_findings", "tool": "godot"},
+    {"name": "level 6 still spawns its spiders", "type": "contains", "file": "scenes/levels/level_06.tscn",
+     "patterns": ["path=\"res://scenes/enemies/spider\\.tscn\"", "name=\"Spider\" parent=\"Enemies\""]},
+    {"name": "only the broken scene changed", "type": "unchanged_except", "files": ["scenes/levels/level_06.tscn"]}
+  ]
+}
