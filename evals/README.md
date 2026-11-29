@@ -27,8 +27,28 @@ Prompts never mention the skills, linters or this repo. Each task's checks are i
 
 ## Results
 
-No published run yet. Results depend on the model and agent version, so the table here will
-always name both, and will use at least 3 runs per task and condition.
+**Pilot, 2026-11-29: Claude Code 2.1.316, Sonnet, 1 run per task and condition.** This is
+not yet a published result (that needs 3+ runs per task), but it's clear enough to report:
+
+| | Without skills | With skills |
+| --- | --- | --- |
+| Tasks solved | 12/12 | 12/12 |
+| Runs that loaded a skill | 0/12 | 8/12 |
+| Runs that ran a checker script | 0/12 | 7/12 |
+| Cost (12 runs) | $0.83 | $0.86 |
+
+- **These tasks are too easy for Sonnet to show a difference.** Each prompt names the
+  problem or the file, and the problems are well known, so the model fixes them from what it
+  already knows.
+- **The skills were really used, and cost almost nothing extra.** For example, in
+  `unity-player-build` the agent loaded `unity-asmdef-graph` and ran `asmdef_graph.py` before
+  and after its fix.
+- **Next:** harder tasks where the agent has to *find* the problem (for example "check this
+  project before export", with one bad path among many files), and runs with a smaller model.
+
+An earlier pilot the same day was void. The runner left the Skill tool out of `--tools`, so
+"with skills" agents couldn't load the skills, and it refused chained shell commands. Both
+are fixed, and the summary now warns about refused commands.
 
 ## Running
 

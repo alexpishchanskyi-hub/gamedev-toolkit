@@ -7,11 +7,19 @@ All notable changes to this project are documented here. Versions follow
 ## [Unreleased]
 
 ### Added
-- `evals/`: an eval runner (`run_evals.py`) and 11 tasks across Godot, Unity, Unreal,
+- `evals/`: an eval runner (`run_evals.py`) and 12 tasks across Godot, Unity, Unreal,
   localization, Steam and Roblox. Each task is run by an agent with and without the skills
   and scored by the toolkit's checkers. By default it uses headless Claude Code, isolated from
   your settings, plugins and MCP servers, with a per-run budget cap. `check` verifies every
   task's scoring for free, and the unit tests run it in CI with a fake agent.
+- First eval pilot (Claude Code 2.1.316, Sonnet, 1 run each): 12/12 solved both with and
+  without skills. Skills were loaded in 8 of 12 "with" runs at about the same cost. Results
+  are in `evals/README.md`.
+
+### Fixed
+- The eval runner now gives the agent the Skill tool and allows chained shell commands.
+  Without them, "with skills" runs couldn't load skills or move files. Runs record skills
+  loaded, checker scripts run and refused commands.
 
 ## [0.3.0] - 2026-11-29
 
