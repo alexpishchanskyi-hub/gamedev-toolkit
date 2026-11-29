@@ -20,6 +20,7 @@ import json
 import os
 import re
 import sys
+from collections.abc import Iterator
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -74,6 +75,46 @@ def split_code(line: str, in_triple: str | None):
     return "".join(kept), "".join(blank), after
 
 
+# Keep Unicode identifier characters, including combining marks, in the same token.
+_WORD_CHAR = r"(?:\w|[^\x00-\x7f\s])"
+_WORD = _WORD_CHAR + "+"
+# String contents have already been blanked by split_code().
+_NODE_NAME = "(?:" + _WORD + r"""|"{1,3}x*"{1,3}|'{1,3}x*'{1,3})"""
+_NODE_PATH = re.compile(r"(?:\$\s*(?:/\s*)?%?|%)\s*" + _NODE_NAME
+                        + r"(?:\s*/\s*%?\s*" + _NODE_NAME + r")*")
+_CODE_TOKEN = re.compile(r"(?P<word>" + _WORD + r")|[^\s]")
+_BEFORE_EXPRESSION = {"and", "or", "not", "in", "if", "elif", "else", "while",
+                      "match", "return", "await", "var", "as", "is"}
+
+
+def node_path_spans(line: str) -> Iterator[tuple[int, int]]:
+    """Yield character ranges occupied by same-line node lookup shorthands."""
+    end = 0
+    previous = ""
+    can_end_expression = False
+    for token in _CODE_TOKEN.finditer(line):
+        if token.start() < end:
+            continue
+        value = token.group()
+        # A percent sign following a value is a binary operator.
+        if value == "$" or (value == "%" and not can_end_expression):
+            path = _NODE_PATH.match(line, token.start())
+            if path:
+                end = path.end()
+                previous = value
+                can_end_expression = True
+                yield path.span()
+                continue
+        # A guard's "when" follows a complete pattern. Elsewhere it can be
+        # a value or a member name, including in scripts predating Godot 4.2.
+        starts_guard = value == "when" and can_end_expression
+        starts_expression = value in _BEFORE_EXPRESSION and previous != "."
+        can_end_expression = (value in (")", "]", "}", '"', "'")
+                              or (token.group("word") is not None
+                                  and not (starts_guard or starts_expression)))
+        previous = value
+
+
 # ---------------------------------------------------------------- Godot 3 -> 4 rules
 
 RULES: list[tuple[str, re.Pattern, str]] = []
@@ -112,6 +153,36 @@ FUNC_RENAMES = {
     "cartesian2polar": "angle()/length()", "dict2inst": "dict_to_inst", "inst2dict": "inst_to_dict",
 }
 rule("gd3-func", r"\b(" + "|".join(FUNC_RENAMES) + r")\s*\(", "Renamed global function (see message suffix).")
+
+# Godot 3.5 and 4.0 define the same named colors in their color_names.inc
+# tables. Godot 3 omits underscores and spells CORNFLOWER_BLUE as cornflower.
+COLOR_RENAMES = {
+    name.replace("_", "").lower(): name
+    for name in """
+        ALICE_BLUE ANTIQUE_WHITE AQUA AQUAMARINE AZURE BEIGE BISQUE BLACK BLANCHED_ALMOND BLUE
+        BLUE_VIOLET BROWN BURLYWOOD CADET_BLUE CHARTREUSE CHOCOLATE CORAL CORNSILK CRIMSON CYAN
+        DARK_BLUE DARK_CYAN DARK_GOLDENROD DARK_GRAY DARK_GREEN DARK_KHAKI DARK_MAGENTA
+        DARK_OLIVE_GREEN DARK_ORANGE DARK_ORCHID DARK_RED DARK_SALMON DARK_SEA_GREEN DARK_SLATE_BLUE
+        DARK_SLATE_GRAY DARK_TURQUOISE DARK_VIOLET DEEP_PINK DEEP_SKY_BLUE DIM_GRAY DODGER_BLUE
+        FIREBRICK FLORAL_WHITE FOREST_GREEN FUCHSIA GAINSBORO GHOST_WHITE GOLD GOLDENROD GRAY GREEN
+        GREEN_YELLOW HONEYDEW HOT_PINK INDIAN_RED INDIGO IVORY KHAKI LAVENDER LAVENDER_BLUSH
+        LAWN_GREEN LEMON_CHIFFON LIGHT_BLUE LIGHT_CORAL LIGHT_CYAN LIGHT_GOLDENROD LIGHT_GRAY
+        LIGHT_GREEN LIGHT_PINK LIGHT_SALMON LIGHT_SEA_GREEN LIGHT_SKY_BLUE LIGHT_SLATE_GRAY
+        LIGHT_STEEL_BLUE LIGHT_YELLOW LIME LIME_GREEN LINEN MAGENTA MAROON MEDIUM_AQUAMARINE
+        MEDIUM_BLUE MEDIUM_ORCHID MEDIUM_PURPLE MEDIUM_SEA_GREEN MEDIUM_SLATE_BLUE
+        MEDIUM_SPRING_GREEN MEDIUM_TURQUOISE MEDIUM_VIOLET_RED MIDNIGHT_BLUE MINT_CREAM MISTY_ROSE
+        MOCCASIN NAVAJO_WHITE NAVY_BLUE OLD_LACE OLIVE OLIVE_DRAB ORANGE ORANGE_RED ORCHID
+        PALE_GOLDENROD PALE_GREEN PALE_TURQUOISE PALE_VIOLET_RED PAPAYA_WHIP PEACH_PUFF PERU PINK
+        PLUM POWDER_BLUE PURPLE REBECCA_PURPLE RED ROSY_BROWN ROYAL_BLUE SADDLE_BROWN SALMON
+        SANDY_BROWN SEA_GREEN SEASHELL SIENNA SILVER SKY_BLUE SLATE_BLUE SLATE_GRAY SNOW
+        SPRING_GREEN STEEL_BLUE TAN TEAL THISTLE TOMATO TRANSPARENT TURQUOISE VIOLET WEB_GRAY
+        WEB_GREEN WEB_MAROON WEB_PURPLE WHEAT WHITE WHITE_SMOKE YELLOW YELLOW_GREEN
+    """.split()
+}
+COLOR_RENAMES["cornflower"] = "CORNFLOWER_BLUE"
+rule("gd3-color", rf"(?<!{_WORD_CHAR})Color\s*\.\s*(" + "|".join(COLOR_RENAMES)
+     + rf")(?!{_WORD_CHAR}|\s*\()", "Renamed named color (see message suffix).")
+
 
 CLASS_RENAMES = {
     "KinematicBody2D": "CharacterBody2D", "KinematicBody": "CharacterBody3D", "Spatial": "Node3D",
@@ -152,6 +223,16 @@ def lint_gdscript(path: Path, rel: str, out: list[Finding]) -> list[tuple[int, s
                 for m in pat.finditer(target):
                     out.append(Finding("error", code, rel, no,
                                        f"`{m.group(1)}()` was renamed to `{FUNC_RENAMES[m.group(1)]}`."))
+            elif code == "gd3-color":
+                matches = list(pat.finditer(target))
+                paths = list(node_path_spans(target)) if matches else []
+                for m in matches:
+                    if (target[:m.start()].rstrip().endswith(".")
+                            or any(start <= m.start() < end for start, end in paths)):
+                        continue
+                    old = m.group(1)
+                    out.append(Finding("error", code, rel, no,
+                                       f"`Color.{old}` was renamed to `Color.{COLOR_RENAMES[old]}`."))
             elif pat.search(target):
                 out.append(Finding("error", code, rel, no, msg))
         for m in CLASS_RE.finditer(blank):
