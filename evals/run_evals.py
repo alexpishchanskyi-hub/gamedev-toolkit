@@ -435,11 +435,16 @@ def main(argv=None) -> int:
     pr.add_argument("--skills-into", help="copy the skill folders into this project-relative folder instead of "
                                           "passing plugin dirs, e.g. .claude/skills or .agents/skills")
     pr.add_argument("--out", help="results folder (default: evals/results/<timestamp>)")
+    ps = sub.add_parser("rescore", help="score a results folder again with the current checks (no agent)")
+    ps.add_argument("results", help="a folder written by run, e.g. evals/results/<timestamp>")
     a = ap.parse_args(argv)
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(errors="backslashreplace")
 
+    if a.cmd == "rescore":
+        print(rescore(Path(a.results)))
+        return 0
     tasks = load_tasks(getattr(a, "tasks", None) or None)
     if a.cmd == "list":
         for t in tasks:
@@ -462,14 +467,35 @@ def main(argv=None) -> int:
     print(f"{len(jobs)} agent runs -> {out}")
     with ThreadPoolExecutor(max_workers=max(1, a.jobs)) as pool:
         results = list(pool.map(lambda j: run_one(j[0], j[1], j[2], out, a), jobs))
-    summary, table = summarize(results, tasks, a.conditions)
     agent = "custom agent" if a.agent_cmd else f"Claude Code {a.model or '(default model)'}"
     meta = {"date": stamp, "agent": agent, "runs": a.runs, "conditions": a.conditions}
-    (out / "summary.json").write_text(json.dumps({**meta, **summary, "results": results}, indent=1), encoding="utf-8")
-    (out / "summary.md").write_text(f"{agent}, {a.runs} run(s) per task, {stamp}\n\n{table}\n", encoding="utf-8")
     print()
-    print(table)
+    print(write_summary(out, results, tasks, meta))
     return 0
+
+
+def write_summary(out: Path, results: list[dict], tasks: list[dict], meta: dict) -> str:
+    summary, table = summarize(results, tasks, meta["conditions"])
+    (out / "summary.json").write_text(json.dumps({**meta, **summary, "results": results}, indent=1), encoding="utf-8")
+    note = f", rescored {meta['rescored']}" if meta.get("rescored") else ""
+    (out / "summary.md").write_text(f"{meta['agent']}, {meta['runs']} run(s) per task, {meta['date']}{note}\n\n{table}\n",
+                                    encoding="utf-8")
+    return table
+
+
+def rescore(out: Path) -> str:
+    """Score saved runs again with the current checks, e.g. after fixing a check that was too strict."""
+    saved = json.loads((out / "summary.json").read_text(encoding="utf-8"))
+    tasks = {t["id"]: t for t in load_tasks(sorted({r["task"] for r in saved["results"]}))}
+    results = []
+    for r in saved["results"]:
+        work = out / r["task"] / f"{r['condition']}-{r['run']}"
+        r = {**r, **score(tasks[r["task"]], work / "project")}
+        (work / "result.json").write_text(json.dumps(r, indent=1), encoding="utf-8")
+        results.append(r)
+    meta = {k: v for k, v in saved.items() if k not in ("tasks", "totals", "results")}
+    meta["rescored"] = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+    return write_summary(out, results, list(tasks.values()), meta)
 
 
 if __name__ == "__main__":
