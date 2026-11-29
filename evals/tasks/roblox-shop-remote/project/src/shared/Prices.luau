@@ -1,0 +1,3 @@
+return {
+	Sword = 50,
+}

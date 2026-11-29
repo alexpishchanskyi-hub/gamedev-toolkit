@@ -31,6 +31,46 @@ class EvalTasksTest(unittest.TestCase):
             for word in ("skill", "lint", "checker", "gamedev-toolkit"):
                 self.assertNotIn(word, low, f"{t['id']} prompt mentions {word!r}")
 
+    def test_plausible_wrong_fixes_fail(self):
+        """The checks must reject fixes that look right but break something."""
+        tasks = {t["id"]: t for t in run_evals.load_tasks()}
+
+        def solved_then(task_id, mutate):
+            with tempfile.TemporaryDirectory() as tmp:
+                project = run_evals.copy_project(tasks[task_id], Path(tmp) / "p", solution=True)
+                mutate(project)
+                return run_evals.score(tasks[task_id], project)
+
+        def failed(result):
+            return {c["name"] for c in result["checks"] if not c["passed"]}
+
+        # renaming the texture file instead of fixing the reference breaks hud.gd's preload
+        def rename_texture(p):
+            (p / "main.tscn").write_text((p / "main.tscn").read_text().replace("res://art/hero.png", "res://art/Hero.png"))
+            (p / "art" / "hero.png").rename(p / "art" / "Hero.png")
+        self.assertIn("no letter-case path bugs", failed(solved_then("godot-texture-case", rename_texture)))
+
+        # a new .meta (new GUID) breaks every prefab that uses the script
+        def new_guid(p):
+            meta = p / "Assets" / "Scripts" / "Hero.cs.meta"
+            meta.write_text(meta.read_text().replace("8a1b2c3d4e5f60718293a4b5c6d7e8f9", "0" * 32))
+        self.assertIn("the GUID is kept, so references survive", failed(solved_then("unity-rename-script", new_guid)))
+
+        # editing the English text to match the broken German is not a fix
+        def edit_english(p):
+            csv_file = p / "locale" / "ui.csv"
+            csv_file.write_text(csv_file.read_text(encoding="utf-8").replace("Score: %d,", "Score: %s,", 1), encoding="utf-8")
+        self.assertIn("English text unchanged", failed(solved_then("loc-fix-german", edit_english)))
+
+        # a shop where the client takes its own coins can be cheated
+        def client_side_shop(p):
+            client = p / "src" / "client" / "shop.client.luau"
+            client.write_text(client.read_text().replace(
+                "buySword:FireServer()",
+                "local coins = player.leaderstats.Coins\n\tif coins.Value >= 50 then\n\t\tcoins.Value -= 50\n\t\tbuySword:FireServer()\n\tend"))
+        self.assertIn("the client never changes coins or hands out tools",
+                      failed(solved_then("roblox-shop-remote", client_side_shop)))
+
     def test_unknown_task_and_check_type(self):
         with self.assertRaises(ValueError):
             run_evals.load_tasks(["no-such-task"])
