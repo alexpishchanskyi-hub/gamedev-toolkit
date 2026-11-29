@@ -33,7 +33,7 @@
     {
       "name": "roblox",
       "source": "./plugins/roblox",
-      "description": "Roblox skills: a Luau linter for Rojo projects that finds scripts that never run, client/server mix-ups and deprecated APIs."
+      "description": "Roblox skills: modern, secure Luau (client/server split, remotes, data stores) and a Luau linter for Rojo projects."
     }
   ]
 }
