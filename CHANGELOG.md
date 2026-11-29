@@ -4,6 +4,20 @@ All notable changes to this project are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); each plugin carries its own version in
 `plugin.json`.
 
+## [0.3.0] - Unreleased
+
+### Added
+- **roblox** 0.1.0, a new plugin:
+  - `roblox-luau-lint` with `luau_lint.py`. Lints Luau kept on disk in Rojo-style projects. It
+    reads `*.project.json` to place each file in the game tree and reports scripts that never
+    run where they are placed, client-only APIs in server code and server-only APIs in client
+    code, loops that never yield, deprecated APIs with their replacements, remotes fired with
+    the player, `InvokeClient` from the server, data store calls outside `pcall`,
+    `require(assetId)` and `getfenv`/`setfenv`/`loadstring`.
+  - `roblox-luau`: modern, secure Luau. Covers where code runs, validated remotes, player data
+    with `pcall`/`UpdateAsync`/`BindToClose`, typed Luau and a Rojo layout.
+- Fixture project and tests for the Luau linter.
+
 ## [0.2.0] - 2026-11-29
 
 Three new skills: 15 skills in 5 plugins. The core and unity plugins are now 0.2.0.

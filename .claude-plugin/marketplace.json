@@ -1,6 +1,6 @@
 {
   "name": "gamedev-toolkit",
-  "description": "Game-dev skills for AI coding agents that run real scripts against your project: Blender, Godot, Unity, Unreal and engine-agnostic craft.",
+  "description": "Game-dev skills for AI coding agents that run real scripts against your project: Blender, Godot, Unity, Unreal, Roblox and engine-agnostic craft.",
   "owner": {
     "name": "flxnsee"
   },
@@ -29,6 +29,11 @@
       "name": "unreal",
       "source": "./plugins/unreal",
       "description": "Unreal Engine 5 skills: C++ gameplay conventions and a project hygiene checker."
+    },
+    {
+      "name": "roblox",
+      "source": "./plugins/roblox",
+      "description": "Roblox skills: modern, secure Luau (client/server split, remotes, data stores) and a Luau linter for Rojo projects."
     }
   ]
 }
