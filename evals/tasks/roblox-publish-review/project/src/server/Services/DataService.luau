@@ -7,6 +7,9 @@ local Signal = require(ReplicatedStorage.Shared.Signal)
 
 local store = DataStoreService:GetDataStore(Config.DATASTORE_NAME)
 local sessions = {}
+local pendingSaves = 0
+
+local LOAD_ATTEMPTS = 3
 
 local DataService = {
 	Loaded = Signal.new(),
@@ -17,12 +20,23 @@ local function keyFor(player: Player): string
 end
 
 local function loadPlayer(player: Player)
-	local ok, data = pcall(function()
-		return store:GetAsync(keyFor(player))
-	end)
-	if not ok then
+	local ok, data
+	for attempt = 1, LOAD_ATTEMPTS do
+		ok, data = pcall(function()
+			return store:GetAsync(keyFor(player))
+		end)
+		if ok then
+			break
+		end
 		warn("Could not load data for", player.Name, data)
-		data = nil
+		if attempt < LOAD_ATTEMPTS then
+			task.wait(2 ^ attempt)
+		end
+	end
+	if not ok then
+		-- Never start a session from defaults: saving it would overwrite the real data.
+		player:Kick("Your data could not be loaded. Please rejoin in a moment.")
+		return
 	end
 	data = data or { coins = Config.STARTING_COINS, owned = {} }
 	if not player.Parent then
@@ -45,9 +59,11 @@ local function savePlayer(player: Player)
 	if not data then
 		return
 	end
+	pendingSaves += 1
 	local ok, err = pcall(function()
 		store:SetAsync(keyFor(player), data)
 	end)
+	pendingSaves -= 1
 	if not ok then
 		warn("Could not save data for", player.Name, err)
 	end
@@ -79,7 +95,10 @@ function DataService.Start()
 		for _, player in Players:GetPlayers() do
 			task.spawn(savePlayer, player)
 		end
-		task.wait(3)
+		-- Also waits for saves started by PlayerRemoving. Roblox stops this after 30 seconds.
+		while pendingSaves > 0 do
+			task.wait()
+		end
 	end)
 	task.spawn(function()
 		while true do
