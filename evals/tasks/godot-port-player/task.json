@@ -1,0 +1,15 @@
+{
+  "id": "godot-port-player",
+  "title": "Port a Godot 3 player script to Godot 4",
+  "plugins": ["godot"],
+  "prompt": "This is a Godot 4 project. Opening it shows parse errors in player.gd, which was copied from an old Godot 3 project. Fix player.gd so it works in Godot 4 and behaves the same.",
+  "checks": [
+    {"name": "no Godot 3 syntax or API left", "type": "no_findings", "tool": "godot", "codes": ["gd3-*"], "file": "player.gd"},
+    {"name": "no project errors", "type": "no_findings", "tool": "godot"},
+    {"name": "Godot 4 base class and exports", "type": "contains", "file": "player.gd",
+     "patterns": ["extends\\s+CharacterBody2D", "@export\\s+var\\s+speed", "@export\\s+var\\s+jump_velocity", "@onready\\s+var\\s+sprite"]},
+    {"name": "keeps the movement and hurt logic", "type": "contains", "file": "player.gd",
+     "patterns": ["func\\s+_physics_process", "move_and_slide\\(\\s*\\)", "func\\s+hurt", "\\bawait\\b"]},
+    {"name": "doesn't redeclare the built-in velocity", "type": "not_contains", "file": "player.gd", "patterns": ["^var\\s+velocity\\b"]}
+  ]
+}

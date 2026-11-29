@@ -47,6 +47,12 @@ tools/validate_skills.py             # spec + manifest validator (runs in CI)
 4. Add the skill to the table in `README.md` and to `CHANGELOG.md`.
 5. Bump `version` in the plugin's `plugin.json` (minor for new skills, patch for fixes).
 
+## Adding an eval task
+
+If a skill fixes a problem agents get wrong, add a task under `evals/tasks/<id>/`: a small
+broken `project/`, a known-good `solution/` and a `task.json` with the prompt and checks.
+`python evals/run_evals.py check` must pass. See [evals/README.md](evals/README.md).
+
 ## Adding an engine
 
 Create `plugins/<engine>/` with a `plugin.json` and add it to

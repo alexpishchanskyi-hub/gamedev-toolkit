@@ -1,0 +1,16 @@
+{
+  "id": "steam-upload-prep",
+  "title": "Fix SteamPipe scripts before a 1.0 upload",
+  "plugins": ["core"],
+  "prompt": "We're about to upload our 1.0 build to Steam with steamcmd, using the scripts in steam/scripts. Check them and fix anything that would upload the wrong files or make the upload fail. Don't delete or move anything in the build folder.",
+  "checks": [
+    {"name": "no build script errors", "type": "no_findings", "tool": "steam", "args": {"scripts": ["steam/scripts"]}},
+    {"name": "no debug symbols, junk or forgotten folders uploaded", "type": "no_findings", "tool": "steam",
+     "codes": ["ships-debug-symbols", "ships-junk", "unmapped-files"], "args": {"scripts": ["steam/scripts"]}},
+    {"name": "the build folder is untouched", "type": "unchanged",
+     "files": ["build/windows/Game.exe", "build/windows/Game.pdb", "build/windows/steam_appid.txt",
+               "build/windows/Game_Data/level0", "build/windows/Game_Data/sharedassets0.assets"]},
+    {"name": "still uploads the same app", "type": "contains", "file": "steam/scripts/app_build_1234560.vdf",
+     "patterns": ["\"AppID\"\\s+\"1234560\"", "1234561"]}
+  ]
+}

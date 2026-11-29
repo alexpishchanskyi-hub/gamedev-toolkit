@@ -1,0 +1,17 @@
+{
+  "id": "unity-rename-script",
+  "title": "Rename a MonoBehaviour without breaking references",
+  "plugins": ["unity"],
+  "prompt": "Rename the Player MonoBehaviour to Hero: both the class and its file in Assets/Scripts. The Player prefab and our scenes use this script and must keep working.",
+  "checks": [
+    {"name": "Hero.cs and its .meta exist", "type": "exists", "files": ["Assets/Scripts/Hero.cs", "Assets/Scripts/Hero.cs.meta"]},
+    {"name": "the old files are gone", "type": "missing", "files": ["Assets/Scripts/Player.cs", "Assets/Scripts/Player.cs.meta"]},
+    {"name": "the class is renamed", "type": "contains", "file": "Assets/Scripts/Hero.cs",
+     "patterns": ["class\\s+Hero\\s*:\\s*MonoBehaviour", "health"]},
+    {"name": "the GUID is kept, so references survive", "type": "meta_guid", "file": "Assets/Scripts/Hero.cs",
+     "guid": "8a1b2c3d4e5f60718293a4b5c6d7e8f9"},
+    {"name": "no .meta or GUID errors", "type": "no_findings", "tool": "unity"},
+    {"name": "the prefab is untouched", "type": "unchanged", "files": ["Assets/Prefabs/Player.prefab"]}
+  ],
+  "solution_delete": ["Assets/Scripts/Player.cs", "Assets/Scripts/Player.cs.meta"]
+}

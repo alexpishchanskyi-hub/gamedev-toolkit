@@ -1,0 +1,108 @@
+# Evals: do the skills actually help?
+
+Each task is a small, realistic broken game project plus the kind of request a developer
+would type. The runner gives an agent the same request twice: **without** the toolkit and
+**with** the task's plugin. It then scores both results with the toolkit's own checkers and
+plain file checks. The difference between the two columns is what the skills are worth.
+
+## Tasks
+
+| Task | Plugin | What a correct fix needs |
+| --- | --- | --- |
+| `godot-port-player` | godot | Godot 3 → 4 syntax and API, without redeclaring the built-in `velocity` |
+| `godot-texture-case` | godot | Fix the letter-case of a `res://` path, not rename the file another script preloads |
+| `unity-player-build` | unity | Get editor code out of the player build (Editor asmdef, `#if UNITY_EDITOR`), keep the tools |
+| `unity-rename-script` | unity | Rename a MonoBehaviour **and its .meta**, keeping the GUID prefabs reference |
+| `unreal-dangling-pointer` | unreal | `UPROPERTY()` on a raw `AActor*` member, `.generated.h` included last |
+| `loc-fix-german` | core | Fix renamed placeholders, a `%d`/`%s` swap and an unquoted comma, English untouched |
+| `loc-add-key` | core | Translate a hard-coded label in all three languages, every `tr()` key in the table |
+| `steam-upload-prep` | core | No `SetLive "default"`, exclude `steam_appid.txt` and `.pdb`, `Recursive`, build folder untouched |
+| `roblox-hud-placement` | roblox | Move a LocalScript out of ReplicatedStorage into the client scripts folder |
+| `roblox-shop-remote` | roblox | A RemoteEvent shop where only the server checks and deducts coins |
+| `roblox-modernize` | roblox | Replace `wait`/`spawn`/`delay`, `BodyVelocity`, `Humanoid:LoadAnimation`, `FindPartOnRay` |
+
+Prompts never mention the skills, linters or this repo. Each task's checks are in its
+`task.json`.
+
+## Results
+
+No published run yet. Results depend on the model and agent version, so the table here will
+always name both, and will use at least 3 runs per task and condition.
+
+## Running
+
+```bash
+python evals/run_evals.py list
+python evals/run_evals.py check                         # free: verifies every task's scoring
+python evals/run_evals.py run --model sonnet --runs 3   # both conditions, all tasks
+python evals/run_evals.py run --tasks roblox-shop-remote --conditions with --runs 1
+```
+
+`run` uses the `claude` CLI, which must be signed in (run `claude` once and log in) or have
+`ANTHROPIC_API_KEY` set. **It spends tokens.** Each agent run is capped with `--budget`
+(default $2), so the worst case is tasks × conditions × runs × budget. Typical runs cost far
+less. Use `--jobs 4` to run in parallel.
+
+Results go to `evals/results/<timestamp>/` (git-ignored):
+
+- `summary.md` / `summary.json`: solved count and average check score per task and condition, plus cost
+- `<task>/<condition>-<n>/`: the agent's final project, its output (`agent_stdout.txt`) and `result.json` with every check
+
+### Isolation
+
+The agent runs headless (`claude -p`) in a fresh copy of the project in the system temp
+folder, outside this repo, so it can't find the toolkit's skills on disk. The runner passes:
+
+- `--restricted`: your user and project settings files are ignored, file tools are confined
+  to the project folder, and only the tools named below are available;
+- `--strict-mcp-config`: no MCP servers (a connected Roblox Studio or Blender stays out of it);
+- `--tools Read,Edit,Write,Glob,Grep,Bash`, with Bash allowed only for `python`, `python3`,
+  `py`, `mv` and `mkdir` (the skills' checkers are Python scripts);
+- `--plugin-dir plugins/<name>` only in the **with** condition;
+- `--no-session-persistence` and `--max-budget-usd`.
+
+The agent can still run arbitrary Python inside that folder. Only run agents you trust, or
+run the evals in a container or VM.
+
+### Other agents
+
+```bash
+python evals/run_evals.py run --agent-cmd '["my-agent", "exec", "{prompt}"]' --skills-into .agents/skills
+```
+
+`{prompt}` is replaced with the task prompt. `{plugin_dirs}` expands to the plugin folders in
+the "with" condition, or to nothing in the "without" condition. `--skills-into` copies the
+skill folders into the project instead, for agents that read project-level skills.
+
+## Adding a task
+
+```
+evals/tasks/<id>/
+  task.json      # id (= folder name), title, plugins, prompt, checks, optional solution_delete
+  project/       # the starting project, as small as possible
+  solution/      # files that overwrite project/ to make a known-good fix
+```
+
+| Check `type` | Passes when |
+| --- | --- |
+| `no_findings` | A checker (`tool`: `godot`, `unity`, `asmdef`, `unreal`, `loc`, `steam`, `luau`) reports no error, or nothing matching `codes`, optionally only for `file` |
+| `contains` / `not_contains` | Every / no regex in `patterns` matches `file` (or any file matching `glob`) |
+| `glob_contains` | At least one file matching `glob` contains all `patterns` |
+| `exists` / `missing` | All `files` exist / don't exist |
+| `unchanged` | All `files` are byte-identical to the starting project |
+| `meta_guid` | `file`'s Unity `.meta` has `guid` |
+| `csv_column_unchanged` | A CSV `column` keeps its values (rows that were malformed at the start are skipped) |
+
+Then run `python evals/run_evals.py check`: the starting project must fail and the solution
+must pass. Add plausible **wrong** fixes to `tests/test_evals.py` when a check exists to catch
+them. Keep prompts free of hints about the skills.
+
+## Caveats
+
+- Eleven tasks is a small sample, and the scoring is text patterns and static checks, not a
+  running engine. A creative correct fix can fail a pattern; check `result.json` before trusting
+  a surprising number.
+- Agents are non-deterministic: use `--runs 3` or more and report solved counts, not single
+  runs.
+- The tasks were written by the toolkit's authors around problems the skills cover, so they
+  measure whether the skills do their job, not how often these problems occur in real projects.

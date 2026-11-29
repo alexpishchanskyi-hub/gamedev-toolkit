@@ -1,0 +1,386 @@
+#!/usr/bin/env python3
+"""Measure whether the gamedev-toolkit skills help an AI coding agent.
+
+Each task in evals/tasks/<id>/ is a small broken game project plus a prompt. The runner gives
+the same prompt to an agent twice, with and without the task's plugins, and scores the
+result with the repo's own checkers (godot_lint, asmdef_graph, luau_lint, ...) and a few file
+checks. Every task also ships a known-good solution, so `check` proves the scoring works
+without running any agent.
+
+  python evals/run_evals.py list
+  python evals/run_evals.py check                       # free: solutions pass, starting projects fail
+  python evals/run_evals.py run --runs 3 --model sonnet  # costs API usage or plan limits
+  python evals/run_evals.py run --tasks godot-port-player roblox-shop-remote --conditions with
+
+`run` defaults to Claude Code in headless mode, isolated from your own settings, plugins and
+MCP servers. The agent can edit files in a temporary copy of the project and run Python
+commands there. Use --agent-cmd for other agents. Standard library only.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import fnmatch
+import importlib.util
+import io
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+TASKS_DIR = ROOT / "evals" / "tasks"
+RESULTS_DIR = ROOT / "evals" / "results"
+
+CHECKERS = {
+    "godot": "plugins/godot/skills/godot-project-lint/scripts/godot_lint.py",
+    "unity": "plugins/unity/skills/unity-project-hygiene/scripts/unity_meta_check.py",
+    "asmdef": "plugins/unity/skills/unity-asmdef-graph/scripts/asmdef_graph.py",
+    "unreal": "plugins/unreal/skills/unreal-project-hygiene/scripts/ue_project_check.py",
+    "loc": "plugins/core/skills/game-localization/scripts/loc_check.py",
+    "steam": "plugins/core/skills/steam-release-checklist/scripts/steam_check.py",
+    "luau": "plugins/roblox/skills/roblox-luau-lint/scripts/luau_lint.py",
+}
+_modules: dict[str, object] = {}
+
+
+def checker(name: str):
+    if name not in _modules:
+        spec = importlib.util.spec_from_file_location(f"eval_{name}", ROOT / CHECKERS[name])
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules[spec.name] = mod  # dataclasses resolve annotations through sys.modules
+        spec.loader.exec_module(mod)
+        _modules[name] = mod
+    return _modules[name]
+
+
+def run_checker(tool: str, project: Path, args: dict) -> list[dict]:
+    m = checker(tool)
+    if tool == "godot":
+        rep = m.lint_project(project)
+    elif tool == "loc":
+        rep = m.check([project / p for p in args.get("paths", ["."])],
+                      code=project / args["code"] if args.get("code") else None)
+    elif tool == "steam":
+        rep = m.check([project / s for s in args.get("scripts", [])],
+                      builds=[project / b for b in args.get("builds", [])])
+    else:
+        rep = m.check(project)
+    return rep["findings"]
+
+
+# ---------------------------------------------------------------- tasks
+
+def load_tasks(ids: list[str] | None = None) -> list[dict]:
+    tasks = []
+    for d in sorted(TASKS_DIR.iterdir()):
+        tj = d / "task.json"
+        if not tj.is_file():
+            continue
+        task = json.loads(tj.read_text(encoding="utf-8"))
+        task["dir"] = d
+        if task.get("id") != d.name:
+            raise ValueError(f"{tj}: id {task.get('id')!r} must match the folder name")
+        tasks.append(task)
+    if ids:
+        unknown = sorted(set(ids) - {t["id"] for t in tasks})
+        if unknown:
+            raise ValueError(f"unknown task(s): {', '.join(unknown)}")
+        tasks = [t for t in tasks if t["id"] in ids]
+    return tasks
+
+
+def copy_project(task: dict, dest: Path, solution: bool = False) -> Path:
+    shutil.copytree(task["dir"] / "project", dest)
+    if solution:
+        sol = task["dir"] / "solution"
+        if sol.is_dir():
+            shutil.copytree(sol, dest, dirs_exist_ok=True)
+        for rel in task.get("solution_delete", []):
+            target = dest / rel
+            if target.is_dir():
+                shutil.rmtree(target)
+            elif target.exists():
+                target.unlink()
+    return dest
+
+
+# ---------------------------------------------------------------- scoring
+
+def files_matching(project: Path, pattern: str) -> list[Path]:
+    return sorted(p for p in project.glob(pattern) if p.is_file())
+
+
+def read(p: Path) -> str:
+    return p.read_text(encoding="utf-8-sig", errors="replace") if p.is_file() else ""
+
+
+def csv_column(text: str, column: str) -> dict[str, str]:
+    rows = list(csv.reader(io.StringIO(text)))
+    if not rows or column not in rows[0]:
+        return {}
+    i = rows[0].index(column)
+    # rows with the wrong cell count were broken to begin with; fixing them isn't "changing" them
+    return {r[0]: r[i] for r in rows[1:] if len(r) == len(rows[0])}
+
+
+def evaluate(check: dict, project: Path, original: Path) -> tuple[bool, str]:
+    kind = check["type"]
+    if kind == "no_findings":
+        sev = set(check.get("severity", ["error"]))
+        codes = check.get("codes")
+        hits = []
+        for f in run_checker(check["tool"], project, check.get("args", {})):
+            path = f.get("file") or f.get("path") or ""
+            if f["severity"] not in sev and not codes:
+                continue
+            if codes and not any(fnmatch.fnmatchcase(f["code"], c) for c in codes):
+                continue
+            if check.get("file") and not fnmatch.fnmatchcase(path, check["file"]):
+                continue
+            hits.append(f"{f['code']} {path}:{f.get('line') or ''}".rstrip(":"))
+        return not hits, "; ".join(hits[:5])
+    if kind == "exists":
+        missing = [f for f in check["files"] if not (project / f).exists()]
+        return not missing, f"missing: {', '.join(missing)}" if missing else ""
+    if kind == "missing":
+        present = [f for f in check["files"] if (project / f).exists()]
+        return not present, f"still present: {', '.join(present)}" if present else ""
+    if kind == "unchanged":
+        changed = [f for f in check["files"] if (project / f).read_bytes() != (original / f).read_bytes()]
+        return not changed, f"changed: {', '.join(changed)}" if changed else ""
+    if kind == "contains":
+        text = read(project / check["file"])
+        absent = [p for p in check["patterns"] if not re.search(p, text, re.M)]
+        return not absent, f"{check['file']} lacks: {', '.join(absent)}" if absent else ""
+    if kind == "glob_contains":
+        files = files_matching(project, check["glob"])
+        ok = any(all(re.search(p, read(f), re.M) for p in check["patterns"]) for f in files)
+        return ok, "" if ok else f"no file matching {check['glob']} contains all of: {', '.join(check['patterns'])}"
+    if kind == "not_contains":
+        files = files_matching(project, check["glob"]) if "glob" in check else [project / check["file"]]
+        bad = [f"{f.relative_to(project).as_posix()}: {p}" for f in files for p in check["patterns"]
+               if re.search(p, read(f), re.M)]
+        return not bad, "; ".join(bad[:5])
+    if kind == "meta_guid":
+        m = re.search(r"^guid:\s*(\w+)", read(project / (check["file"] + ".meta")), re.M)
+        got = m.group(1) if m else None
+        return got == check["guid"], "" if got == check["guid"] else f"{check['file']}.meta guid is {got}"
+    if kind == "csv_column_unchanged":
+        before = csv_column(read(original / check["file"]), check["column"])
+        after = csv_column(read(project / check["file"]), check["column"])
+        diff = [k for k, v in before.items() if k.strip() and after.get(k) != v]
+        return not diff, f"{check['column']} changed for: {', '.join(diff[:5])}" if diff else ""
+    raise ValueError(f"unknown check type {kind!r}")
+
+
+def score(task: dict, project: Path) -> dict:
+    original = task["dir"] / "project"
+    results = []
+    for c in task["checks"]:
+        try:
+            ok, detail = evaluate(c, project, original)
+        except Exception as e:  # a broken project must not crash the whole eval
+            ok, detail = False, f"{type(e).__name__}: {e}"
+        results.append({"name": c.get("name", c["type"]), "passed": ok, "detail": detail})
+    passed = sum(r["passed"] for r in results)
+    return {"solved": passed == len(results), "score": round(passed / len(results), 3), "checks": results}
+
+
+# ---------------------------------------------------------------- check (no agent)
+
+def check_tasks(tasks: list[dict]) -> list[str]:
+    problems = []
+    for t in tasks:
+        for key in ("id", "title", "prompt", "plugins", "checks"):
+            if key not in t:
+                problems.append(f"{t['dir'].name}: task.json has no {key!r}")
+        for p in t.get("plugins", []):
+            if not (ROOT / "plugins" / p / ".claude-plugin" / "plugin.json").is_file():
+                problems.append(f"{t['id']}: unknown plugin {p!r}")
+        with tempfile.TemporaryDirectory() as tmp:
+            start = score(t, copy_project(t, Path(tmp) / "start"))
+            solved = score(t, copy_project(t, Path(tmp) / "solved", solution=True))
+        if start["solved"]:
+            problems.append(f"{t['id']}: the starting project already passes every check")
+        failed = [f"{c['name']} ({c['detail']})" for c in solved["checks"] if not c["passed"]]
+        if failed:
+            problems.append(f"{t['id']}: the solution fails {'; '.join(failed)}")
+    return problems
+
+
+# ---------------------------------------------------------------- run (agent)
+
+def claude_command(prompt: str, plugin_dirs: list[Path], model: str | None, budget: float | None,
+                   effort: str | None) -> list[str]:
+    exe = shutil.which("claude") or "claude"
+    cmd = [exe, "-p", prompt, "--output-format", "json", "--no-session-persistence",
+           "--restricted", "--strict-mcp-config",
+           "--tools", "Read,Edit,Write,Glob,Grep,Bash",
+           "--permission-mode", "acceptEdits"]
+    if model:
+        cmd += ["--model", model]
+    if effort:
+        cmd += ["--effort", effort]
+    if budget:
+        cmd += ["--max-budget-usd", f"{budget:.2f}"]
+    for d in plugin_dirs:
+        cmd += ["--plugin-dir", str(d)]
+    cmd += ["--allowedTools", "Bash(python *)", "Bash(python3 *)", "Bash(py *)", "Bash(mv *)", "Bash(mkdir *)"]
+    return cmd
+
+
+def custom_command(template: list[str], prompt: str, plugin_dirs: list[Path]) -> list[str]:
+    cmd = []
+    for part in template:
+        if part == "{plugin_dirs}":
+            cmd += [str(d) for d in plugin_dirs]
+        else:
+            cmd.append(part.replace("{prompt}", prompt))
+    return cmd
+
+
+def run_one(task: dict, condition: str, n: int, out: Path, a) -> dict:
+    work = out / task["id"] / f"{condition}-{n}"
+    work.mkdir(parents=True, exist_ok=True)
+    # The agent works in the system temp folder, outside this repo, so it can't find the
+    # toolkit's own skills in a parent folder. The finished project is copied back afterwards.
+    scratch = Path(tempfile.mkdtemp(prefix=f"gdt-eval-{task['id']}-{condition}-"))
+    project = copy_project(task, scratch / "project")
+    plugin_dirs = [ROOT / "plugins" / p for p in task["plugins"]] if condition == "with" else []
+    if a.skills_into and condition == "with":
+        for pd in plugin_dirs:
+            for skill in sorted((pd / "skills").iterdir()):
+                shutil.copytree(skill, project / a.skills_into / skill.name)
+        plugin_dirs = []
+    prompt = task["prompt"]
+    cmd = (custom_command(json.loads(a.agent_cmd), prompt, plugin_dirs) if a.agent_cmd
+           else claude_command(prompt, plugin_dirs, a.model, a.budget, a.effort))
+    started = time.time()
+    try:
+        proc = subprocess.run(cmd, cwd=project, capture_output=True, text=True, encoding="utf-8",
+                              errors="replace", timeout=a.timeout, stdin=subprocess.DEVNULL)
+        stdout, stderr, exit_code = proc.stdout, proc.stderr, proc.returncode
+    except subprocess.TimeoutExpired as e:
+        stdout, stderr, exit_code = e.stdout or "", f"timed out after {a.timeout}s", None
+    elapsed = round(time.time() - started, 1)
+    (work / "agent_stdout.txt").write_text(stdout if isinstance(stdout, str) else stdout.decode("utf-8", "replace"),
+                                           encoding="utf-8")
+    (work / "agent_stderr.txt").write_text(stderr if isinstance(stderr, str) else stderr.decode("utf-8", "replace"),
+                                           encoding="utf-8")
+    meta = {}
+    try:
+        parsed = json.loads(stdout) if isinstance(stdout, str) and stdout.strip().startswith("{") else {}
+        meta = {k: parsed.get(k) for k in ("total_cost_usd", "num_turns", "is_error", "subtype") if k in parsed}
+    except ValueError:
+        pass
+    result = {"task": task["id"], "condition": condition, "run": n, "exit_code": exit_code,
+              "seconds": elapsed, **meta, **score(task, project)}
+    (work / "result.json").write_text(json.dumps(result, indent=1), encoding="utf-8")
+    shutil.copytree(project, work / "project", ignore=shutil.ignore_patterns(".claude"), dirs_exist_ok=True)
+    shutil.rmtree(scratch, ignore_errors=True)
+    print(f"  {task['id']:<28} {condition:<7} #{n}: {'SOLVED' if result['solved'] else 'failed'} "
+          f"({result['score']:.0%}, {elapsed:.0f}s{', $%.2f' % meta['total_cost_usd'] if meta.get('total_cost_usd') else ''})",
+          flush=True)
+    return result
+
+
+def summarize(results: list[dict], tasks: list[dict], conditions: list[str]) -> tuple[dict, str]:
+    rows, totals = [], {c: {"solved": 0, "runs": 0, "score": 0.0, "cost": 0.0} for c in conditions}
+    for t in tasks:
+        row = {"task": t["id"], "title": t["title"]}
+        for c in conditions:
+            rs = [r for r in results if r["task"] == t["id"] and r["condition"] == c]
+            if not rs:
+                continue
+            row[c] = {"solved": sum(r["solved"] for r in rs), "runs": len(rs),
+                      "score": round(sum(r["score"] for r in rs) / len(rs), 3)}
+            tot = totals[c]
+            tot["solved"] += row[c]["solved"]
+            tot["runs"] += len(rs)
+            tot["score"] += sum(r["score"] for r in rs)
+            tot["cost"] += sum(r.get("total_cost_usd") or 0 for r in rs)
+        rows.append(row)
+    for c in conditions:
+        if totals[c]["runs"]:
+            totals[c]["score"] = round(totals[c]["score"] / totals[c]["runs"], 3)
+        totals[c]["cost"] = round(totals[c]["cost"], 2)
+    head = "| Task | " + " | ".join(f"{c} skills" for c in conditions) + " |"
+    lines = [head, "| --- |" + " --- |" * len(conditions)]
+    for row in rows:
+        cells = [f"{row[c]['solved']}/{row[c]['runs']} solved ({row[c]['score']:.0%})" if c in row else "-"
+                 for c in conditions]
+        lines.append(f"| `{row['task']}` | " + " | ".join(cells) + " |")
+    lines.append("| **Total** | " + " | ".join(
+        f"**{totals[c]['solved']}/{totals[c]['runs']}** ({totals[c]['score']:.0%})" for c in conditions) + " |")
+    return {"tasks": rows, "totals": totals}, "\n".join(lines)
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("list", help="list the tasks")
+    pc = sub.add_parser("check", help="verify every task's scoring without an agent")
+    pc.add_argument("--tasks", nargs="*")
+    pr = sub.add_parser("run", help="run an agent on the tasks (costs API usage)")
+    pr.add_argument("--tasks", nargs="*", help="task ids (default: all)")
+    pr.add_argument("--conditions", nargs="+", default=["without", "with"], choices=["without", "with"])
+    pr.add_argument("--runs", type=int, default=1, help="runs per task and condition")
+    pr.add_argument("--model", help="model for Claude Code, e.g. sonnet or opus")
+    pr.add_argument("--effort", choices=["low", "medium", "high", "xhigh", "max"])
+    pr.add_argument("--budget", type=float, default=2.0, help="max USD per agent run (Claude Code --max-budget-usd)")
+    pr.add_argument("--timeout", type=int, default=900, help="seconds per agent run")
+    pr.add_argument("--jobs", type=int, default=1, help="agent runs in parallel")
+    pr.add_argument("--agent-cmd", help='JSON list for another agent, e.g. \'["mycli","exec","{prompt}"]\'; '
+                                        '"{plugin_dirs}" expands to the plugin folders in the "with" condition')
+    pr.add_argument("--skills-into", help="copy the skill folders into this project-relative folder instead of "
+                                          "passing plugin dirs, e.g. .claude/skills or .agents/skills")
+    pr.add_argument("--out", help="results folder (default: evals/results/<timestamp>)")
+    a = ap.parse_args(argv)
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="backslashreplace")
+
+    tasks = load_tasks(getattr(a, "tasks", None) or None)
+    if a.cmd == "list":
+        for t in tasks:
+            print(f"{t['id']:<28} [{', '.join(t['plugins'])}] {t['title']}")
+        return 0
+    if a.cmd == "check":
+        problems = check_tasks(tasks)
+        for p in problems:
+            print(f"  - {p}")
+        print(f"{'FAILED' if problems else 'OK'}: {len(tasks)} tasks checked")
+        return 1 if problems else 0
+
+    if not a.agent_cmd and not shutil.which("claude"):
+        print("error: the claude CLI is not on PATH (or pass --agent-cmd)", file=sys.stderr)
+        return 2
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+    out = Path(a.out) if a.out else RESULTS_DIR / stamp
+    out.mkdir(parents=True, exist_ok=True)
+    jobs = [(t, c, n) for t in tasks for c in a.conditions for n in range(1, a.runs + 1)]
+    print(f"{len(jobs)} agent runs -> {out}")
+    with ThreadPoolExecutor(max_workers=max(1, a.jobs)) as pool:
+        results = list(pool.map(lambda j: run_one(j[0], j[1], j[2], out, a), jobs))
+    summary, table = summarize(results, tasks, a.conditions)
+    agent = "custom agent" if a.agent_cmd else f"Claude Code {a.model or '(default model)'}"
+    meta = {"date": stamp, "agent": agent, "runs": a.runs, "conditions": a.conditions}
+    (out / "summary.json").write_text(json.dumps({**meta, **summary, "results": results}, indent=1), encoding="utf-8")
+    (out / "summary.md").write_text(f"{agent}, {a.runs} run(s) per task, {stamp}\n\n{table}\n", encoding="utf-8")
+    print()
+    print(table)
+    if any(summary["totals"][c]["cost"] for c in a.conditions):
+        print("cost: " + ", ".join(f"{c} ${summary['totals'][c]['cost']:.2f}" for c in a.conditions))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

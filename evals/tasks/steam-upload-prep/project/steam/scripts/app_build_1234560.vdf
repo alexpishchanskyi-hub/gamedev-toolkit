@@ -1,0 +1,12 @@
+"AppBuild"
+{
+	"AppID" "1234560"
+	"Desc" "1.0.0"
+	"ContentRoot" "..\..\build\windows\"
+	"BuildOutput" "..\output\"
+	"SetLive" "default"
+	"Depots"
+	{
+		"1234561" "depot_build_1234561.vdf"
+	}
+}

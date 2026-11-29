@@ -1,0 +1,12 @@
+{
+  "id": "godot-texture-case",
+  "title": "Fix a texture that only loads in the Windows editor",
+  "plugins": ["godot"],
+  "prompt": "In the editor on Windows the hero sprite shows up, but in our exported Linux build it's missing and the log says the texture can't be loaded. Find the cause and fix it.",
+  "checks": [
+    {"name": "no letter-case path bugs", "type": "no_findings", "tool": "godot", "codes": ["path-case"]},
+    {"name": "no missing resources", "type": "no_findings", "tool": "godot", "codes": ["missing-resource"]},
+    {"name": "the scene still uses the hero texture", "type": "contains", "file": "main.tscn", "patterns": ["res://art/hero\\.png"]},
+    {"name": "the texture file is untouched", "type": "unchanged", "files": ["art/hero.png"]}
+  ]
+}

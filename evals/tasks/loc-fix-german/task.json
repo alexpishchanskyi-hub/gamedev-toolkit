@@ -1,0 +1,14 @@
+{
+  "id": "loc-fix-german",
+  "title": "Fix a broken German translation table",
+  "plugins": ["core"],
+  "prompt": "Players report broken German text in our Godot game: the greeting shows a raw {nom}, the score line errors out, and one row of locale/ui.csv looks shifted in the editor. Fix the translation file without changing any English text.",
+  "checks": [
+    {"name": "no translation errors", "type": "no_findings", "tool": "loc", "args": {"paths": ["locale"]}},
+    {"name": "English text unchanged", "type": "csv_column_unchanged", "file": "locale/ui.csv", "column": "en"},
+    {"name": "the shifted row is repaired, English intact", "type": "contains", "file": "locale/ui.csv",
+     "patterns": ["^SAVED,\"Game saved, see you soon\","]},
+    {"name": "every key is kept", "type": "contains", "file": "locale/ui.csv",
+     "patterns": ["^GREETING,", "^SCORE,", "^QUIT,", "^ITEMS,", "^SAVED,"]}
+  ]
+}
