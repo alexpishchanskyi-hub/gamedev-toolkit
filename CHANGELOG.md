@@ -4,7 +4,9 @@ All notable changes to this project are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); each plugin carries its own version in
 `plugin.json`.
 
-## [0.3.0] - Unreleased
+## [0.3.0] - 2026-11-29
+
+A new Roblox plugin with two skills: 17 skills in 6 plugins. The roblox plugin starts at 0.1.0.
 
 ### Added
 - **roblox** 0.1.0, a new plugin:
