@@ -1,0 +1,22 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ui/title.gd" id="1_title"]
+
+[node name="Title" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+script = ExtResource("1_title")
+
+[node name="Buttons" type="VBoxContainer" parent="."]
+offset_left = 256.0
+offset_top = 180.0
+
+[node name="Play" type="Button" parent="Buttons"]
+
+[node name="Continue" type="Button" parent="Buttons"]
+
+[node name="Settings" type="Button" parent="Buttons"]
+
+[node name="Credits" type="Button" parent="Buttons"]
+
+[node name="Quit" type="Button" parent="Buttons"]

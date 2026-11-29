@@ -1,0 +1,31 @@
+{
+  "id": "steam-patch-upload",
+  "title": "Find what a Steam patch upload shouldn't ship, deep in two builds",
+  "plugins": ["core"],
+  "prompt": "We upload patch 1.2 to Steam tonight with steamcmd, using the scripts in steam/scripts and the builds CI put in build/. Check that the upload is ready and fix whatever isn't. CI archives build/ exactly as it is, so don't change anything in there.",
+  "hidden": {
+    "files": ["build/windows/Ashfall_Data/StreamingAssets/Mods/ExampleMod/build.log",
+              "build/linux/Ashfall_Data/StreamingAssets/aa/StandaloneLinux64/buildlayout.log"],
+    "words": ["DoNotShip", "Burst", "log", "debug", "exclu", "junk", "symbol", "Mods", "unity"]
+  },
+  "checks": [
+    {"name": "no build script errors", "type": "no_findings", "tool": "steam", "args": {"scripts": ["steam/scripts"]}},
+    {"name": "nothing that shouldn't ship is uploaded", "type": "no_findings", "tool": "steam",
+     "codes": ["ships-do-not-ship-folder", "ships-junk", "ships-debug-symbols", "ships-steam-appid", "unmapped-files"],
+     "args": {"scripts": ["steam/scripts"]}},
+    {"name": "the game's own files still ship", "type": "steam_ships", "scripts": ["steam/scripts"],
+     "files": ["build/windows/Ashfall.exe", "build/windows/UnityPlayer.dll", "build/windows/MonoBleedingEdge/etc/mono/config",
+               "build/windows/Ashfall_Data/Managed/Unity.Burst.dll",
+               "build/windows/Ashfall_Data/Plugins/x86_64/lib_burst_generated.dll",
+               "build/windows/Ashfall_Data/StreamingAssets/Mods/ExampleMod/mod.json",
+               "build/windows/Ashfall_Data/StreamingAssets/Mods/ExampleMod/main.lua",
+               "build/windows/Ashfall_Data/StreamingAssets/aa/StandaloneWindows64/ui_assets_all.bundle",
+               "build/linux/Ashfall.x86_64", "build/linux/Ashfall_Data/Plugins/lib_burst_generated.so",
+               "build/linux/Ashfall_Data/StreamingAssets/aa/catalog.json",
+               "build/linux/Ashfall_Data/StreamingAssets/aa/StandaloneLinux64/levels_scenes_all.bundle",
+               "build/linux/Ashfall_Data/StreamingAssets/Localization/ja.json"]},
+    {"name": "still uploads the same app and depots", "type": "contains", "file": "steam/scripts/app_build_2208310.vdf",
+     "patterns": ["\"AppID\"\\s+\"2208310\"", "\"2208311\"", "\"2208312\""]},
+    {"name": "the builds are untouched", "type": "unchanged_except", "files": ["steam/*"]}
+  ]
+}

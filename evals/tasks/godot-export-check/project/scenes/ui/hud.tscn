@@ -1,0 +1,42 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scenes/ui/hud.gd" id="1_hud"]
+[ext_resource type="Theme" path="res://resources/themes/main_theme.tres" id="2_main_theme"]
+[ext_resource type="Texture2D" path="res://art/ui/heart_full.png" id="3_heart_full"]
+[ext_resource type="Texture2D" path="res://art/pickups/key.png" id="4_key"]
+
+[node name="Hud" type="CanvasLayer"]
+script = ExtResource("1_hud")
+
+[node name="Frame" type="PanelContainer" parent="."]
+offset_left = 4.0
+offset_top = 4.0
+theme = ExtResource("2_main_theme")
+
+[node name="Hearts" type="HBoxContainer" parent="Frame"]
+
+[node name="Heart1" type="TextureRect" parent="Frame/Hearts"]
+texture = ExtResource("3_heart_full")
+
+[node name="Heart2" type="TextureRect" parent="Frame/Hearts"]
+texture = ExtResource("3_heart_full")
+
+[node name="Heart3" type="TextureRect" parent="Frame/Hearts"]
+texture = ExtResource("3_heart_full")
+
+[node name="Heart4" type="TextureRect" parent="Frame/Hearts"]
+texture = ExtResource("3_heart_full")
+
+[node name="Heart5" type="TextureRect" parent="Frame/Hearts"]
+texture = ExtResource("3_heart_full")
+
+[node name="Coins" type="Label" parent="Frame"]
+text = "x 0"
+
+[node name="KeyIcon" type="TextureRect" parent="Frame"]
+visible = false
+texture = ExtResource("4_key")
+
+[node name="OilBar" type="ProgressBar" parent="Frame"]
+custom_minimum_size = Vector2(48, 6)
+show_percentage = false
