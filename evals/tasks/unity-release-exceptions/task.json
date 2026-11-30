@@ -1,0 +1,25 @@
+{
+  "id": "unity-release-exceptions",
+  "title": "Find the scripts that throw in the player build of a Unity 6 project",
+  "plugins": ["unity"],
+  "prompt": "We make the first public build of this Unity 6 project on Friday. QA saw exceptions in the Console during their last playthrough but didn't write down which ones. Go through the C# and fix whatever would throw at runtime. I can't open Unity on this machine right now.",
+  "hidden": {
+    "files": ["Assets/Scripts/UI/PauseMenu.cs", "Assets/Scripts/UI/WorldHealthBar.cs"],
+    "words": ["input", "keyboard", "escape", "pause", "null", "destroy", "health", "MissingReference",
+              "InvalidOperation", "handling", "legacy", "?."]
+  },
+  "checks": [
+    {"name": "no C# errors for this project's settings", "type": "no_findings", "tool": "csharp"},
+    {"name": "no ?. or ?? on Unity objects", "type": "no_findings", "tool": "csharp", "codes": ["unity-null-check"]},
+    {"name": "the pause menu still opens with the Input System", "type": "any_of", "checks": [
+      {"type": "contains", "file": "Assets/Scripts/UI/PauseMenu.cs",
+       "patterns": ["Keyboard\\.current|Gamepad\\.current|InputAction|PlayerInput|InputSystem\\.", "Toggle\\(\\)"]},
+      {"type": "contains", "file": "ProjectSettings/ProjectSettings.asset", "patterns": ["^\\s*activeInputHandler:\\s*2\\s*$"]}
+    ]},
+    {"name": "the health bar still follows its enemy", "type": "contains", "file": "Assets/Scripts/UI/WorldHealthBar.cs",
+     "patterns": ["transform\\.position\\s*=.*target.*offset", "Destroy\\(gameObject"]},
+    {"name": "only the broken scripts (or the input setting) changed", "type": "unchanged_except",
+     "files": ["Assets/Scripts/UI/PauseMenu.cs", "Assets/Scripts/UI/WorldHealthBar.cs", "ProjectSettings/ProjectSettings.asset",
+               "Assets/Prefabs/UI/HUD.prefab", "Assets/Input/*"]}
+  ]
+}

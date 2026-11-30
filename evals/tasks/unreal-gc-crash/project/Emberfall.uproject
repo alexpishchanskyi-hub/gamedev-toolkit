@@ -1,0 +1,19 @@
+{
+	"FileVersion": 3,
+	"EngineAssociation": "5.6",
+	"Category": "",
+	"Description": "Emberfall: a third-person action game",
+	"Modules": [
+		{
+			"Name": "Emberfall",
+			"Type": "Runtime",
+			"LoadingPhase": "Default",
+			"AdditionalDependencies": ["Engine", "AIModule", "UMG"]
+		}
+	],
+	"Plugins": [
+		{"Name": "EnhancedInput", "Enabled": true},
+		{"Name": "Niagara", "Enabled": true},
+		{"Name": "ModelingToolsEditorMode", "Enabled": true, "TargetAllowList": ["Editor"]}
+	]
+}

@@ -1,0 +1,149 @@
+# Lanternlight UI strings. Template.
+msgid ""
+msgstr ""
+"Project-Id-Version: Lanternlight 1.0\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: scenes/main_menu.gd
+msgid "New Game"
+msgstr ""
+
+#: scenes/main_menu.gd
+msgid "Continue"
+msgstr ""
+
+#: scenes/main_menu.gd
+msgid "Settings"
+msgstr ""
+
+#: scenes/main_menu.gd
+msgid "Quit"
+msgstr ""
+
+#: scenes/pause_menu.gd
+msgid "Resume"
+msgstr ""
+
+#: scenes/pause_menu.gd
+msgid "Are you sure?"
+msgstr ""
+
+#: scenes/pause_menu.gd
+msgid "Game saved."
+msgstr ""
+
+#: scenes/settings.gd
+msgid "Master volume"
+msgstr ""
+
+#: scenes/settings.gd
+msgid "Language"
+msgstr ""
+
+#: scenes/settings.gd
+msgid "Fullscreen"
+msgstr ""
+
+#: scenes/settings.gd
+msgid "Back"
+msgstr ""
+
+#: ui/inventory.gd
+msgid "Inventory"
+msgstr ""
+
+#: ui/inventory.gd
+msgid "Equip"
+msgstr ""
+
+#: ui/inventory.gd
+msgid "Drop"
+msgstr ""
+
+#: ui/shop.gd
+msgid "Shop"
+msgstr ""
+
+#: ui/shop.gd
+msgid "Buy"
+msgstr ""
+
+#: ui/shop.gd
+msgid "Sell"
+msgstr ""
+
+#: ui/shop.gd
+msgid "Not enough gold."
+msgstr ""
+
+#: ui/hud.gd
+msgid "Health"
+msgstr ""
+
+#: ui/hud.gd
+msgid "Level %d"
+msgstr ""
+
+#: ui/hud.gd
+msgid "Press %s to interact"
+msgstr ""
+
+#: ui/quest_log.gd
+msgid "Quest log"
+msgstr ""
+
+#: ui/quest_log.gd
+msgid "Quest complete!"
+msgstr ""
+
+#: world/lantern.gd
+msgid "You found the lantern!"
+msgstr ""
+
+#: world/bridge.gd
+msgid "The bridge is out."
+msgstr ""
+
+#: ui/hud.gd
+msgid "%d coin"
+msgid_plural "%d coins"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/hud.gd
+msgid "%d life left"
+msgid_plural "%d lives left"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/inventory.gd
+msgid "%d arrow"
+msgid_plural "%d arrows"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/inventory.gd
+msgid "%d potion"
+msgid_plural "%d potions"
+msgstr[0] ""
+msgstr[1] ""
+
+#: world/timed_door.gd
+msgid "%d second left"
+msgid_plural "%d seconds left"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/quest_log.gd
+msgid "%d chest opened"
+msgid_plural "%d chests opened"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/quest_log.gd
+msgid "%d minute played"
+msgid_plural "%d minutes played"
+msgstr[0] ""
+msgstr[1] ""

@@ -1,0 +1,23 @@
+; Engine configuration file.
+
+config_version=5
+
+[application]
+
+config/name="Lanternlight"
+run/main_scene="res://scenes/main_menu.tscn"
+config/features=PackedStringArray("4.4")
+
+[autoload]
+
+Game="*res://autoload/game.gd"
+SaveGame="*res://autoload/save_game.gd"
+
+[input]
+
+pause={"deadzone": 0.5, "events": []}
+
+[internationalization]
+
+locale/translations=PackedStringArray("res://locale/de.po", "res://locale/fr.po", "res://locale/pl.po", "res://locale/ru.po", "res://locale/ja.po")
+locale/fallback="en"

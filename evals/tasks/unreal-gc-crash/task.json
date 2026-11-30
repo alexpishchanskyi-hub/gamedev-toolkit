@@ -1,0 +1,20 @@
+{
+  "id": "unreal-gc-crash",
+  "title": "Find why an Unreal game crashes in fights, but never in the first minute",
+  "plugins": ["unreal"],
+  "prompt": "Playtesters hit a crash in the middle of fights in this Unreal Engine 5.6 project, but never in the first minute after a level loads. The crash report is an access violation with no useful callstack. Find the cause in the C++ source and fix it.",
+  "hidden": {
+    "files": ["Source/Emberfall/Public/Combat/WeaponBase.h"],
+    "words": ["garbage", "GC", "UPROPERTY", "pointer", "TObjectPtr", "NewObject", "freed", "collect", "weapon", "damage",
+              "UObject", "reference"]
+  },
+  "checks": [
+    {"name": "no raw UObject pointer members", "type": "no_findings", "tool": "unreal", "codes": ["raw-uobject-member"]},
+    {"name": "no other project errors", "type": "no_findings", "tool": "unreal"},
+    {"name": "the weapon keeps its damage model alive", "type": "contains", "file": "Source/Emberfall/Public/Combat/WeaponBase.h",
+     "patterns": ["UPROPERTY\\([^)]*\\)\\s*(?:TObjectPtr<\\s*UDamageModel\\s*>|UDamageModel\\s*\\*)\\s*DamageModel\\b"]},
+    {"name": "each weapon still makes its own damage model", "type": "contains",
+     "file": "Source/Emberfall/Private/Combat/WeaponBase.cpp", "patterns": ["NewObject<UDamageModel>", "DamageModel->Compute\\("]},
+    {"name": "only the weapon changed", "type": "unchanged_except", "files": ["Source/Emberfall/*/Combat/WeaponBase.*"]}
+  ]
+}

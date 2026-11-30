@@ -28,7 +28,7 @@ Prompts never mention the skills, linters or this repo. Each task's checks are i
 ### Find-the-problem tasks
 
 The tasks above name the problem or the file, so a strong model fixes them from memory. These
-five give a vague request and a bigger project with the problem hidden in it, which is where
+nine give a vague request and a bigger project with the problem hidden in it, which is where
 the checkers should help. Every one also rejects edits to files that weren't broken.
 
 | Task | Plugin | Files | The request | What's hidden |
@@ -38,6 +38,17 @@ the checkers should help. Every one also rejects edits to files that weren't bro
 | `roblox-publish-review` | roblox | 21 | "Fix anything that would break on a live server" | A `while true do` loop that never yields, in 1 of 18 scripts |
 | `loc-playtest-strings` | core | 11 | Testers say some French and German text looks broken | 206 rows: a translated `{placeholder}`, a dropped `%d`, an unquoted comma |
 | `steam-patch-upload` | core | 114 | "Check that the upload is ready", two depots | A Unity `_DoNotShip` folder, and two logs four folders deep |
+| `unreal-gc-crash` | unreal | 62 | Crashes in fights, never in the first minute | A weapon keeps the `UObject` it creates in a raw pointer; the garbage collector frees it |
+| `unity-release-exceptions` | unity | 107 | QA saw exceptions, "fix whatever would throw" | Legacy `Input` in an Input-System-only project, and `?.` on an object that gets destroyed |
+| `loc-polish-counters` | core | 20 | Polish reads wrong though every string was checked | `pl.po` has German's `nplurals=2` header, so 5-21 get the 2-4 form |
+| `steam-linux-depot` | core | 111 | "Check that the upload is ready", Windows and Linux | The Linux depot script was copied from Windows and uploads the Windows build |
+
+The last four (added after the first published run) are built around rules that aren't common
+knowledge, where the results suggested the skills help most: Unreal's garbage collector runs
+about once a minute and only sees `UPROPERTY` references, the Input System setting turns legacy
+`Input` calls into exceptions, `?.` skips Unity's destroyed-object check, gettext plural rules
+differ per language, and each Steam depot needs its own build. Blender has no task yet: scoring
+an export needs Blender itself or a parser for the exported file, and neither is in the runner.
 
 Their `task.json` has a `hidden` list of the broken files and of words that would give the
 problem away. A test checks that the prompt contains none of them and no file name from the
@@ -115,7 +126,10 @@ python evals/run_evals.py rescore evals/results/<timestamp>  # free: re-score sa
 `run` uses the `claude` CLI, which must be signed in (run `claude` once and log in) or have
 `ANTHROPIC_API_KEY` set. **It spends tokens.** Each agent run is capped with `--budget`
 (default $2), so the worst case is tasks × conditions × runs × budget. Typical runs cost far
-less. Use `--jobs 4` to run in parallel.
+less. Use `--jobs 4` to run in parallel. A run that never reaches the model (the CLI isn't
+signed in, or an API error before the first turn) is marked **VOID** in the output and the
+summary, and `run` exits with an error, so a signed-out CLI can't pass for a model that failed
+every task.
 
 Results go to `evals/results/<timestamp>/` (git-ignored):
 
@@ -169,7 +183,7 @@ evals/tasks/<id>/
 
 | Check `type` | Passes when |
 | --- | --- |
-| `no_findings` | A checker (`tool`: `godot`, `unity`, `asmdef`, `unreal`, `loc`, `steam`, `luau`) reports no error, or nothing matching `codes`, optionally only for `file` |
+| `no_findings` | A checker (`tool`: `godot`, `unity`, `asmdef`, `csharp`, `unreal`, `loc`, `steam`, `luau`) reports no error, or nothing matching `codes`, optionally only for `file` |
 | `contains` / `not_contains` | Every / no regex in `patterns` matches `file` (or any file matching `glob`) |
 | `glob_contains` | At least one file matching `glob` contains all `patterns` |
 | `exists` / `missing` | All `files` exist / don't exist |
@@ -179,6 +193,7 @@ evals/tasks/<id>/
 | `csv_column_unchanged` | A CSV `column` keeps its values (rows that were malformed at the start are skipped, and so are the `except` keys) |
 | `csv_cell` | The CSV cell for `key` and `column` is exactly `value` (parsed, so quoting style doesn't matter) |
 | `steam_ships` | Some depot of the app scripts in `scripts` uploads every one of `files` (catches over-broad exclusions) |
+| `any_of` | At least one of the nested `checks` passes (a task with two correct fixes, such as new API or a project setting) |
 
 Then run `python evals/run_evals.py check`: the starting project must fail and the solution
 must pass. Add plausible **wrong** fixes to `tests/test_evals.py` when a check exists to catch
@@ -186,7 +201,7 @@ them. Keep prompts free of hints about the skills.
 
 ## Caveats
 
-- Seventeen tasks is a small sample, and the scoring is text patterns and static checks, not a
+- Twenty-one tasks is a small sample, and the scoring is text patterns and static checks, not a
   running engine. A creative correct fix can fail a pattern; check `result.json` before trusting
   a surprising number.
 - Agents are non-deterministic: use `--runs 3` or more and report solved counts, not single

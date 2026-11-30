@@ -59,6 +59,27 @@ PO_STRING = re.compile(r'^"((?:[^"\\]|\\.)*)"$')
 MARKUP = re.compile(r"\{[^}]*\}|%\S|<[^>]*>|\[[^\]]*\]")  # placeholders and tags, dropped before measuring text
 MAX_RATIO = 1.5        # length-ratio: translation display width / source display width
 MIN_RATIO_WIDTH = 12   # length-ratio: shorter sources are skipped ("OK" -> "Aceptar" fits fine)
+# gettext Plural-Forms per language, from the GNU gettext manual. Languages where sources disagree on whole numbers
+# (Irish, Welsh, Latvian) are left out rather than guessed.
+_SLAVIC_3 = "(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2)"
+PLURAL_FORMS = {
+    **{k: (1, "0") for k in ("ja", "zh", "ko", "vi", "th", "id", "ms")},
+    **{k: (2, "(n != 1)") for k in ("en", "de", "nl", "sv", "da", "nb", "nn", "no", "fi", "it", "es", "el", "hu",
+                                     "bg", "et", "ca", "eu", "gl")},
+    **{k: (2, "(n > 1)") for k in ("fr", "tr")},
+    "pt": (2, "(n != 1)"),  # pt_BR is often (n > 1); only the count is compared
+    **{k: (3, _SLAVIC_3) for k in ("ru", "uk", "be", "sr", "hr", "bs")},
+    "pl": (3, "(n==1 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2)"),
+    "cs": (3, "(n==1) ? 0 : (n>=2 && n<=4) ? 1 : 2"),
+    "sk": (3, "(n==1) ? 0 : (n>=2 && n<=4) ? 1 : 2"),
+    "lt": (3, "(n%10==1 && n%100!=11 ? 0 : n%10>=2 && (n%100<10 || n%100>=20) ? 1 : 2)"),
+    "ro": (3, "(n==1 ? 0 : (n==0 || (n%100 > 0 && n%100 < 20)) ? 1 : 2)"),
+    "sl": (4, "(n%100==1 ? 0 : n%100==2 ? 1 : n%100==3 || n%100==4 ? 2 : 3)"),
+    "ar": (6, "(n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 ? 4 : 5)"),
+}
+# CLDR adds a "many" form for 1 000 000, 2 000 000 ... in these languages, and tools that follow CLDR write
+# nplurals=3 headers for them. That is just as correct, so it isn't flagged.
+PLURAL_FORMS_CLDR = {k: 3 for k in ("fr", "es", "it", "pt", "ca")}
 CALL_START = re.compile(r"(?<![\w$])(tr_n|atr_n|TrN|tr|atr|Tr|TranslationServer\.(?:translate_plural|translate|"
                         r"TranslatePlural|Translate))\s*\(")
 
@@ -94,6 +115,7 @@ class Table:
     locales: list[str]
     entries: list[Entry]
     nplurals: int | None = None
+    header_line: int | None = None      # PO header entry (msgid "")
 
 
 # ---------------------------------------------------------------- string marks
@@ -396,7 +418,7 @@ def parse_po(path: Path, rel: str, text: str, findings: list[Finding]) -> Table:
         locale = path.stem if LOCALE_LOOSE.match(path.stem) or not LOCALE_LOOSE.match(path.parent.name) else path.parent.name
     np_match = re.search(r"nplurals\s*=\s*(\d+)", meta.get("plural-forms", ""))
     table = Table(rel, path, "pot" if is_pot else "po", None, [locale] if locale else [], [],
-                  int(np_match.group(1)) if np_match else None)
+                  int(np_match.group(1)) if np_match else None, header["line"] if header else None)
     seen: dict[tuple[str, str], int] = {}
     for e in entries:
         if e is header:
@@ -537,10 +559,25 @@ def lang(loc: str | None) -> str:
     return re.split(r"[_-]", loc or "")[0].lower()
 
 
+def check_plural_header(t: Table, findings: list[Finding]) -> None:
+    """A Plural-Forms header copied from another language: the engine picks the wrong form for some numbers."""
+    loc = t.locales[0] if t.locales else None
+    want = PLURAL_FORMS.get(lang(loc))
+    if t.nplurals is None or want is None or t.nplurals in (want[0], PLURAL_FORMS_CLDR.get(lang(loc))):
+        return
+    findings.append(Finding("warning", "plural-forms-language", t.file,
+                            f"Plural-Forms says nplurals={t.nplurals}, but {lang(loc)} has {want[0]} plural form"
+                            f"{'s' if want[0] > 1 else ''}, so some numbers get the wrong form. Standard gettext header: "
+                            f"\"Plural-Forms: nplurals={want[0]}; plural={want[1]};\". Then give every plural entry "
+                            f"{want[0]} msgstr[n] forms.", t.header_line, loc))
+
+
 def check_table(t: Table, findings: list[Finding], strict: bool, max_ratio: float = MAX_RATIO) -> dict:
     stats = {}
     if t.fmt == "pot":
         return stats  # templates have no translations
+    if t.fmt == "po":
+        check_plural_header(t, findings)
     plural_warned = False
     for loc in t.locales:
         if t.fmt != "po" and loc == t.source_locale:

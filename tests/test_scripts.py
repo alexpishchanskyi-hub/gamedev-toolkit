@@ -426,6 +426,33 @@ class LocCheckTest(unittest.TestCase):
         self.assertEqual(loc_check.main([str(FIX / "unity_project")]), 2)
         self.assertEqual(loc_check.main([str(self.LOC / "nope")]), 2)
 
+    def test_plural_forms_language(self):
+        def po(lang, plural_forms):
+            return (f'msgid ""\nmsgstr ""\n"Language: {lang}\\n"\n"Plural-Forms: {plural_forms}\\n"\n\n'
+                    'msgid "%d coin"\nmsgid_plural "%d coins"\n'
+                    + "".join(f'msgstr[{i}] "%d x{i}"\n' for i in range(int(plural_forms.split("=")[1].split(";")[0]))))
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "pl.po").write_text(po("pl", "nplurals=2; plural=(n != 1);"), encoding="utf-8")   # copied from German
+            (root / "ru.po").write_text(po("ru", "nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : 1);"), encoding="utf-8")
+            (root / "ja.po").write_text(po("ja", "nplurals=2; plural=(n != 1);"), encoding="utf-8")   # should be 1
+            (root / "pt_BR.po").write_text(po("pt_BR", "nplurals=2; plural=(n > 1);"), encoding="utf-8")
+            (root / "ga.po").write_text(po("ga", "nplurals=3; plural=n==1 ? 0 : n==2 ? 1 : 2;"), encoding="utf-8")  # not in the table
+            # CLDR's extra "many" form (1 000 000) is fine for French, Spanish ...; German has no such form
+            (root / "fr.po").write_text(po("fr", "nplurals=3; plural=(n == 0 || n == 1) ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;"),
+                                        encoding="utf-8")
+            (root / "es.po").write_text(po("es", "nplurals=3; plural=n == 1 ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;"),
+                                        encoding="utf-8")
+            (root / "de.po").write_text(po("de", "nplurals=3; plural=n == 1 ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;"),
+                                        encoding="utf-8")
+            rep = loc_check.check([root])
+            hits = {(f["file"], f["line"]): f for f in rep["findings"] if f["code"] == "plural-forms-language"}
+            self.assertEqual(set(hits), {("pl.po", 1), ("ja.po", 1), ("de.po", 1)})
+            self.assertEqual(hits[("pl.po", 1)]["severity"], "warning")
+            self.assertIn("nplurals=3; plural=(n==1 ? 0 : n%10>=2", hits[("pl.po", 1)]["message"])
+            # the count matches the header, so plural-count stays quiet: only the language rule catches it
+            self.assertFalse(any(f["code"] == "plural-count" for f in rep["findings"]))
+
     def test_length_ratio(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -539,6 +566,54 @@ class SteamCheckTest(unittest.TestCase):
         self.assertEqual(rep["findings"], [])
         self.assertEqual(rep["depots"][0]["files"], 2)  # Game.exe + data/a.pak, Game.pdb excluded
         self.assertEqual(steam_check.main([str(self.STEAM / "scripts/clean")]), 0)
+
+    def test_depots_share_files(self):
+        def depot(did, root, local="*"):
+            return ('"DepotBuildConfig"\n{\n' f'\t"DepotID" "{did}"\n\t"ContentRoot" "{root}"\n'
+                    f'\t"FileMapping"\n\t{{\n\t\t"LocalPath" "{local}"\n\t\t"DepotPath" "."\n\t\t"Recursive" "1"\n\t}}\n}}\n')
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for plat, exe, magic in (("win", "Game.exe", b"MZ\x90\x00"), ("linux", "Game.x86_64", b"\x7fELF")):
+                (root / "build" / plat / "data").mkdir(parents=True)
+                (root / "build" / plat / exe).write_bytes(magic + b"game")
+                (root / "build" / plat / "data" / "a.pak").write_text("pak")
+            (root / "build" / "common").mkdir()
+            (root / "build" / "common" / "music.ogg").write_text("ogg")
+            scripts = root / "scripts"
+            scripts.mkdir()
+            app = ('"AppBuild"\n{\n\t"AppID" "500"\n\t"ContentRoot" "..\\build\\"\n\t"SetLive" "beta"\n\t"Depots"\n\t{\n'
+                   '\t\t"501" "depot_501.vdf"\n\t\t"502" "depot_502.vdf"\n\t\t"503" "depot_503.vdf"\n\t}\n}\n')
+            (scripts / "app_build_500.vdf").write_text(app)
+            # 502 was copied from 501 and still points at the Windows build
+            (scripts / "depot_501.vdf").write_text(depot(501, "..\\build\\win\\"))
+            (scripts / "depot_502.vdf").write_text(depot(502, "..\\build\\win\\"))
+            (scripts / "depot_503.vdf").write_text(depot(503, "..\\build\\common\\"))
+            rep = steam_check.check([scripts])
+            share = [f for f in rep["findings"] if f["code"] == "depots-share-files"]
+            self.assertEqual([(f["severity"], f["depot"]) for f in share], [("error", "502")])
+            self.assertIn("Game.exe", share[0]["message"])
+            # fixed: separate builds, and a shared-content depot that overlaps nothing
+            (scripts / "depot_502.vdf").write_text(depot(502, "..\\build\\linux\\"))
+            self.assertFalse(any(f["code"] == "depots-share-files" for f in steam_check.check([scripts])["findings"]))
+            # sharing only data files is a warning: it doubles the download but each platform still works
+            (scripts / "depot_503.vdf").write_text(depot(503, "..\\build\\win\\", "data\\*"))
+            share = [f for f in steam_check.check([scripts])["findings"] if f["code"] == "depots-share-files"]
+            self.assertEqual([(f["severity"], f["depot"]) for f in share], [("warning", "503")])
+            # an installer in a subfolder or a shared library in two depots is a duplicate download, not a copied build
+            redist = root / "build" / "redist" / "_CommonRedist"
+            redist.mkdir(parents=True)
+            (redist / "vcredist_x64.exe").write_bytes(b"MZ\x90\x00redist")
+            (root / "build" / "linux" / "UnityPlayer.so").write_bytes(b"\x7fELFlib")
+            (scripts / "app_build_500.vdf").write_text(
+                app.replace('"503" "depot_503.vdf"', '"503" "depot_503.vdf"\n\t\t"504" "depot_504.vdf"'))
+            (scripts / "depot_503.vdf").write_text(depot(503, "..\\build\\redist\\"))
+            (scripts / "depot_504.vdf").write_text(depot(504, "..\\build\\redist\\"))
+            share = [f for f in steam_check.check([scripts])["findings"] if f["code"] == "depots-share-files"]
+            self.assertEqual([(f["severity"], f["depot"]) for f in share], [("warning", "504")])
+            (scripts / "depot_504.vdf").write_text(depot(504, "..\\build\\linux\\", "UnityPlayer.so"))
+            share = [f for f in steam_check.check([scripts])["findings"] if f["code"] == "depots-share-files"]
+            self.assertEqual([(f["severity"], f["depot"]) for f in share], [("warning", "504")])
+            self.assertIn("UnityPlayer.so", share[0]["message"])
 
     def test_broken_and_odd_scripts(self):
         rep = steam_check.check([self.STEAM / "scripts/broken", self.STEAM / "scripts/nested"])

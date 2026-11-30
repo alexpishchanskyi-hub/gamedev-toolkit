@@ -1,0 +1,5 @@
+Tidebound 1.0.0
+- New: Linux and Steam Deck support
+- New: Japanese text
+- Fixed: tide clock drifting after a save is loaded
+- Fixed: controller prompts showing keyboard keys on the Steam Deck

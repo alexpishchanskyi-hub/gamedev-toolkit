@@ -1960,6 +1960,1417 @@ def make_unity() -> None:
     sol.write(task / "solution")
 
 
+# ================================================================ Unity C#: legacy Input and ?. in an Input-System-only project
+
+UCS_PAUSE = "Assets/Scripts/UI/PauseMenu.cs"
+UCS_BAR = "Assets/Scripts/UI/WorldHealthBar.cs"
+
+UCS_PLAYER = """
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace Ironvale.Player
+{
+    [RequireComponent(typeof(CharacterController))]
+    public class PlayerController : MonoBehaviour
+    {
+        [SerializeField] private float moveSpeed = 5f;
+        [SerializeField] private float turnSpeed = 720f;
+        [SerializeField] private Combat.Weapon weapon;
+        [SerializeField] private InputActionReference move;
+        [SerializeField] private InputActionReference attack;
+
+        private CharacterController controller;
+
+        private void Awake() => controller = GetComponent<CharacterController>();
+
+        private void OnEnable()
+        {
+            move.action.Enable();
+            attack.action.Enable();
+        }
+
+        private void OnDisable()
+        {
+            move.action.Disable();
+            attack.action.Disable();
+        }
+
+        private void Update()
+        {
+            Vector2 stick = move.action.ReadValue<Vector2>();
+            var input = new Vector3(stick.x, 0f, stick.y);
+            if (input.sqrMagnitude > 1f) input.Normalize();
+            controller.SimpleMove(input * moveSpeed);
+            if (input != Vector3.zero)
+            {
+                var target = Quaternion.LookRotation(input);
+                transform.rotation = Quaternion.RotateTowards(transform.rotation, target, turnSpeed * Time.deltaTime);
+            }
+            if (attack.action.WasPressedThisFrame() && weapon != null) weapon.TryAttack();
+        }
+    }
+}
+"""
+
+UCS_PAUSE_BAD = """
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace Ironvale.UI
+{
+    public class PauseMenu : MonoBehaviour
+    {
+        [SerializeField] private GameObject panel;
+
+        private void Update()
+        {
+            if (Input.GetKeyDown(KeyCode.Escape)) Toggle();
+        }
+
+        public void Toggle()
+        {
+            bool open = !panel.activeSelf;
+            panel.SetActive(open);
+            Time.timeScale = open ? 0f : 1f;
+        }
+
+        public void QuitToMenu()
+        {
+            Time.timeScale = 1f;
+            SceneManager.LoadScene("MainMenu");
+        }
+    }
+}
+"""
+
+UCS_PAUSE_FIXED = """
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
+
+namespace Ironvale.UI
+{
+    public class PauseMenu : MonoBehaviour
+    {
+        [SerializeField] private GameObject panel;
+
+        private void Update()
+        {
+            bool escape = Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame;
+            bool start = Gamepad.current != null && Gamepad.current.startButton.wasPressedThisFrame;
+            if (escape || start) Toggle();
+        }
+
+        public void Toggle()
+        {
+            bool open = !panel.activeSelf;
+            panel.SetActive(open);
+            Time.timeScale = open ? 0f : 1f;
+        }
+
+        public void QuitToMenu()
+        {
+            Time.timeScale = 1f;
+            SceneManager.LoadScene("MainMenu");
+        }
+    }
+}
+"""
+
+UCS_BAR_CODE = """
+using UnityEngine;
+using UnityEngine.UI;
+using Ironvale.Combat;
+
+namespace Ironvale.UI
+{
+    // Floating health bar over an enemy. The enemy prefab spawns one and calls Follow().
+    public class WorldHealthBar : MonoBehaviour
+    {
+        [SerializeField] private Image fill;
+        [SerializeField] private Vector3 offset = new Vector3(0f, 2.2f, 0f);
+
+        private Health health;
+        private Transform target;
+        private Camera view;
+
+        public void Follow(Health enemy)
+        {
+            health = enemy;
+            target = enemy.transform;
+            health.Changed += OnChanged;
+        }
+
+        private void Awake() => view = Camera.main;
+
+        private void LateUpdate()
+        {
+{body}
+        }
+
+        private void OnChanged(int current, int max)
+        {
+            fill.fillAmount = (float)current / max;
+            if (current > 0) return;
+            health.Changed -= OnChanged;
+            Destroy(gameObject, 0.5f);
+        }
+    }
+}
+"""
+UCS_BAR_BAD = """\
+            // the enemy object is destroyed when it dies; the bar fades out half a second later
+            transform.position = (target?.position ?? transform.position) + offset;
+            transform.forward = view.transform.forward;"""
+UCS_BAR_FIXED = """\
+            // the enemy object is destroyed when it dies; the bar fades out half a second later
+            if (target != null) transform.position = target.position + offset;
+            transform.forward = view.transform.forward;"""
+
+UCS_PROJECT_SETTINGS = """\
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!129 &1
+PlayerSettings:
+  m_ObjectHideFlags: 0
+  serializedVersion: 28
+  productGUID: 4e1c6b0b7f2a4d5c9a3e8f1d2c3b4a59
+  AndroidProfiler: 0
+  defaultScreenOrientation: 4
+  companyName: Ironvale Games
+  productName: Ironvale
+  defaultCursor: {fileID: 0}
+  cursorHotspot: {x: 0, y: 0}
+  m_SplashScreenBackgroundColor: {r: 0.13, g: 0.17, b: 0.21, a: 1}
+  m_ShowUnitySplashScreen: 1
+  defaultScreenWidth: 1920
+  defaultScreenHeight: 1080
+  runInBackground: 1
+  fullscreenMode: 1
+  bundleVersion: 0.9.0
+  scriptingBackend:
+    Standalone: 1
+  apiCompatibilityLevelPerPlatform: {}
+  activeInputHandler: {handler}
+  gpuSkinning: 1
+  vsyncCount: 1
+"""
+
+UCS_CONTROLS = """\
+{
+    "name": "Controls",
+    "maps": [
+        {
+            "name": "Gameplay",
+            "id": "8f3c1a52-5b0e-4c55-9a4c-2f7d6c1e0a11",
+            "actions": [
+                {"name": "Move", "type": "Value", "id": "1b2f8e6a-3d4c-4a5b-8c9d-0e1f2a3b4c5d", "expectedControlType": "Vector2"},
+                {"name": "Attack", "type": "Button", "id": "2c3a9f7b-4e5d-4b6c-9d0e-1f2a3b4c5d6e", "expectedControlType": "Button"}
+            ],
+            "bindings": [
+                {"name": "WASD", "path": "2DVector", "action": "Move", "isComposite": true},
+                {"name": "up", "path": "<Keyboard>/w", "action": "Move", "isPartOfComposite": true},
+                {"name": "down", "path": "<Keyboard>/s", "action": "Move", "isPartOfComposite": true},
+                {"name": "left", "path": "<Keyboard>/a", "action": "Move", "isPartOfComposite": true},
+                {"name": "right", "path": "<Keyboard>/d", "action": "Move", "isPartOfComposite": true},
+                {"path": "<Gamepad>/leftStick", "action": "Move"},
+                {"path": "<Mouse>/leftButton", "action": "Attack"},
+                {"path": "<Gamepad>/buttonWest", "action": "Attack"}
+            ]
+        }
+    ]
+}
+"""
+
+
+def unity_csharp_project(broken: bool) -> Tree:
+    """The Unity project from unity-references-broke (without its duplicate GUID), moved to the Input System."""
+    t = unity_project(duplicate=False)
+    t.add("Assets/Scripts/Player/PlayerController.cs", UCS_PLAYER)
+    t.add(UCS_PAUSE, UCS_PAUSE_BAD if broken else UCS_PAUSE_FIXED)
+    t.add(UCS_BAR, UCS_BAR_CODE.replace("{body}", UCS_BAR_BAD if broken else UCS_BAR_FIXED))
+    t.add(UCS_BAR + ".meta", MONO_META.format(guid=guid("unity:" + UCS_BAR)))
+    t.add("Assets/Prefabs/UI/EnemyHealthBar.prefab", unity_prefab("EnemyHealthBar", [
+        ("!u!223 Canvas", ["m_RenderMode: 2"]),
+        (UCS_BAR, ["fill: {fileID: 0}", "offset: {x: 0, y: 2.2, z: 0}"]),
+    ], layer=5))
+    t.add("Assets/Prefabs/UI/EnemyHealthBar.prefab.meta", PREFAB_META.format(guid=guid("unity:Assets/Prefabs/UI/EnemyHealthBar.prefab")))
+    t.add("Assets/Input/Controls.inputactions", UCS_CONTROLS)
+    t.add("Assets/Input/Controls.inputactions.meta", NATIVE_META.replace("{main}", "11400000")
+          .format(guid=guid("unity:Assets/Input/Controls.inputactions")))
+    t.add("Assets/Input.meta", FOLDER_META.format(guid=guid("unity:Assets/Input")))
+    t.add("ProjectSettings/ProjectSettings.asset", UCS_PROJECT_SETTINGS.replace("{handler}", "1"))
+    t.add("Packages/manifest.json", """
+        {
+          "dependencies": {
+            "com.unity.ai.navigation": "2.0.9",
+            "com.unity.inputsystem": "1.14.2",
+            "com.unity.ugui": "2.0.0",
+            "com.unity.modules.physics": "1.0.0",
+            "com.unity.modules.audio": "1.0.0"
+          }
+        }
+        """)
+    return t
+
+
+def make_unity_csharp() -> None:
+    task = TASKS / "unity-release-exceptions"
+    unity_csharp_project(broken=True).write(task / "project")
+    fixed = unity_csharp_project(broken=False)
+    sol = Tree()
+    for rel in (UCS_PAUSE, UCS_BAR):
+        sol.files[rel] = fixed.files[rel]
+    sol.write(task / "solution")
+
+
+# ================================================================ Unreal: one UObject the garbage collector frees
+
+UE_MOD = "Emberfall"
+UE_BAD_HEADER = f"Source/{UE_MOD}/Public/Combat/WeaponBase.h"
+
+# (folder, class, header body, cpp body). Headers get the include guard, includes and UCLASS wrapper from
+# ue_class(); bodies use 4-space indents that become tabs.
+UE_CLASSES = {
+    "EmberGameMode": ("Game", "AGameModeBase", "GameFramework/GameModeBase.h", """
+    public:
+        AEmberGameMode();
+
+        void OnPlayerDied(AController* PlayerController);
+
+    protected:
+        UPROPERTY(EditDefaultsOnly, Category = "Rules")
+        float RespawnDelay = 3.f;
+
+        UPROPERTY(EditDefaultsOnly, Category = "Rules")
+        int32 StartingLives = 3;
+
+    private:
+        FTimerHandle RespawnTimer;
+    """, """
+    #include "Game/EmberGameMode.h"
+    #include "Characters/EmberCharacter.h"
+    #include "Game/EmberPlayerController.h"
+    #include "TimerManager.h"
+
+    AEmberGameMode::AEmberGameMode()
+    {
+        DefaultPawnClass = AEmberCharacter::StaticClass();
+        PlayerControllerClass = AEmberPlayerController::StaticClass();
+    }
+
+    void AEmberGameMode::OnPlayerDied(AController* PlayerController)
+    {
+        if (!PlayerController)
+        {
+            return;
+        }
+        FTimerDelegate Respawn = FTimerDelegate::CreateWeakLambda(this, [this, PlayerController]()
+        {
+            RestartPlayer(PlayerController);
+        });
+        GetWorldTimerManager().SetTimer(RespawnTimer, Respawn, RespawnDelay, false);
+    }
+    """),
+    "EmberGameInstance": ("Game", "UGameInstance", "Engine/GameInstance.h", """
+    public:
+        virtual void Init() override;
+
+        UFUNCTION(BlueprintCallable, Category = "Save")
+        void SaveProgress();
+
+        UFUNCTION(BlueprintCallable, Category = "Save")
+        void LoadProgress();
+
+        UEmberSaveGame* GetSave() const { return CurrentSave; }
+
+    private:
+        UPROPERTY()
+        TObjectPtr<UEmberSaveGame> CurrentSave;
+
+        static const FString SlotName;
+    """, """
+    #include "Game/EmberGameInstance.h"
+    #include "Game/EmberSaveGame.h"
+    #include "Kismet/GameplayStatics.h"
+
+    const FString UEmberGameInstance::SlotName = TEXT("Slot0");
+
+    void UEmberGameInstance::Init()
+    {
+        Super::Init();
+        LoadProgress();
+    }
+
+    void UEmberGameInstance::SaveProgress()
+    {
+        if (CurrentSave)
+        {
+            UGameplayStatics::SaveGameToSlot(CurrentSave, SlotName, 0);
+        }
+    }
+
+    void UEmberGameInstance::LoadProgress()
+    {
+        CurrentSave = Cast<UEmberSaveGame>(UGameplayStatics::LoadGameFromSlot(SlotName, 0));
+        if (!CurrentSave)
+        {
+            CurrentSave = Cast<UEmberSaveGame>(UGameplayStatics::CreateSaveGameObject(UEmberSaveGame::StaticClass()));
+        }
+    }
+    """),
+    "EmberSaveGame": ("Game", "USaveGame", "GameFramework/SaveGame.h", """
+    public:
+        UPROPERTY(SaveGame)
+        int32 Gold = 0;
+
+        UPROPERTY(SaveGame)
+        FName LastCheckpoint;
+
+        UPROPERTY(SaveGame)
+        TArray<FName> UnlockedWeapons;
+
+        UPROPERTY(SaveGame)
+        TMap<FName, int32> ItemCounts;
+    """, """
+    #include "Game/EmberSaveGame.h"
+    """),
+    "EmberPlayerController": ("Game", "APlayerController", "GameFramework/PlayerController.h", """
+    protected:
+        virtual void BeginPlay() override;
+        virtual void SetupInputComponent() override;
+
+        UPROPERTY(EditDefaultsOnly, Category = "Input")
+        TObjectPtr<UInputMappingContext> DefaultMapping;
+
+        UPROPERTY(EditDefaultsOnly, Category = "Input")
+        TObjectPtr<UInputAction> PauseAction;
+
+        UPROPERTY(EditDefaultsOnly, Category = "UI")
+        TSubclassOf<UEmberHUDWidget> HUDClass;
+
+    private:
+        void TogglePause();
+
+        UPROPERTY()
+        TObjectPtr<UEmberHUDWidget> HUD;
+    """, """
+    #include "Game/EmberPlayerController.h"
+    #include "EnhancedInputComponent.h"
+    #include "EnhancedInputSubsystems.h"
+    #include "UI/EmberHUDWidget.h"
+
+    void AEmberPlayerController::BeginPlay()
+    {
+        Super::BeginPlay();
+        if (UEnhancedInputLocalPlayerSubsystem* Input = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer()))
+        {
+            Input->AddMappingContext(DefaultMapping, 0);
+        }
+        if (IsLocalController() && HUDClass)
+        {
+            HUD = CreateWidget<UEmberHUDWidget>(this, HUDClass);
+            HUD->AddToViewport();
+        }
+    }
+
+    void AEmberPlayerController::SetupInputComponent()
+    {
+        Super::SetupInputComponent();
+        if (UEnhancedInputComponent* Enhanced = Cast<UEnhancedInputComponent>(InputComponent))
+        {
+            Enhanced->BindAction(PauseAction, ETriggerEvent::Started, this, &AEmberPlayerController::TogglePause);
+        }
+    }
+
+    void AEmberPlayerController::TogglePause()
+    {
+        SetPause(!IsPaused());
+    }
+    """),
+    "EmberCharacter": ("Characters", "ACharacter", "GameFramework/Character.h", """
+    public:
+        AEmberCharacter();
+
+        UHealthComponent* GetHealth() const { return Health; }
+        UInventoryComponent* GetInventory() const { return Inventory; }
+
+    protected:
+        virtual void BeginPlay() override;
+        virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
+
+        void Move(const FInputActionValue& Value);
+        void Look(const FInputActionValue& Value);
+        void Attack();
+
+        UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Camera")
+        TObjectPtr<USpringArmComponent> CameraBoom;
+
+        UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Camera")
+        TObjectPtr<UCameraComponent> FollowCamera;
+
+        UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Stats")
+        TObjectPtr<UHealthComponent> Health;
+
+        UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Items")
+        TObjectPtr<UInventoryComponent> Inventory;
+
+        UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Effects")
+        TObjectPtr<UStatusEffectComponent> StatusEffects;
+
+        UPROPERTY(EditDefaultsOnly, Category = "Combat")
+        TSubclassOf<AWeaponBase> StartingWeapon;
+
+        UPROPERTY(Transient)
+        TObjectPtr<AWeaponBase> EquippedWeapon;
+
+        UPROPERTY(EditDefaultsOnly, Category = "Input")
+        TObjectPtr<UInputAction> MoveAction;
+
+        UPROPERTY(EditDefaultsOnly, Category = "Input")
+        TObjectPtr<UInputAction> LookAction;
+
+        UPROPERTY(EditDefaultsOnly, Category = "Input")
+        TObjectPtr<UInputAction> AttackAction;
+    """, """
+    #include "Characters/EmberCharacter.h"
+    #include "Camera/CameraComponent.h"
+    #include "Combat/WeaponBase.h"
+    #include "Components/HealthComponent.h"
+    #include "Components/InventoryComponent.h"
+    #include "Components/StatusEffectComponent.h"
+    #include "EnhancedInputComponent.h"
+    #include "GameFramework/SpringArmComponent.h"
+    #include "InputActionValue.h"
+
+    AEmberCharacter::AEmberCharacter()
+    {
+        CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraBoom"));
+        CameraBoom->SetupAttachment(RootComponent);
+        CameraBoom->TargetArmLength = 450.f;
+        CameraBoom->bUsePawnControlRotation = true;
+        FollowCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("FollowCamera"));
+        FollowCamera->SetupAttachment(CameraBoom);
+        Health = CreateDefaultSubobject<UHealthComponent>(TEXT("Health"));
+        Inventory = CreateDefaultSubobject<UInventoryComponent>(TEXT("Inventory"));
+        StatusEffects = CreateDefaultSubobject<UStatusEffectComponent>(TEXT("StatusEffects"));
+    }
+
+    void AEmberCharacter::BeginPlay()
+    {
+        Super::BeginPlay();
+        if (StartingWeapon)
+        {
+            FActorSpawnParameters Params;
+            Params.Owner = this;
+            Params.Instigator = this;
+            EquippedWeapon = GetWorld()->SpawnActor<AWeaponBase>(StartingWeapon, GetActorTransform(), Params);
+            EquippedWeapon->AttachToComponent(GetMesh(), FAttachmentTransformRules::SnapToTargetNotIncludingScale, TEXT("hand_r"));
+        }
+    }
+
+    void AEmberCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
+    {
+        Super::SetupPlayerInputComponent(PlayerInputComponent);
+        UEnhancedInputComponent* Enhanced = CastChecked<UEnhancedInputComponent>(PlayerInputComponent);
+        Enhanced->BindAction(MoveAction, ETriggerEvent::Triggered, this, &AEmberCharacter::Move);
+        Enhanced->BindAction(LookAction, ETriggerEvent::Triggered, this, &AEmberCharacter::Look);
+        Enhanced->BindAction(AttackAction, ETriggerEvent::Started, this, &AEmberCharacter::Attack);
+    }
+
+    void AEmberCharacter::Move(const FInputActionValue& Value)
+    {
+        const FVector2D Axis = Value.Get<FVector2D>();
+        const FRotator Yaw(0.f, GetControlRotation().Yaw, 0.f);
+        AddMovementInput(FRotationMatrix(Yaw).GetUnitAxis(EAxis::X), Axis.Y);
+        AddMovementInput(FRotationMatrix(Yaw).GetUnitAxis(EAxis::Y), Axis.X);
+    }
+
+    void AEmberCharacter::Look(const FInputActionValue& Value)
+    {
+        const FVector2D Axis = Value.Get<FVector2D>();
+        AddControllerYawInput(Axis.X);
+        AddControllerPitchInput(Axis.Y);
+    }
+
+    void AEmberCharacter::Attack()
+    {
+        if (EquippedWeapon && !Health->IsDead())
+        {
+            EquippedWeapon->Fire();
+        }
+    }
+    """),
+    "EnemyBase": ("Characters", "ACharacter", "GameFramework/Character.h", """
+    public:
+        AEnemyBase();
+
+        UBehaviorTree* GetBehaviorTree() const { return BehaviorTree; }
+        AActor* GetCurrentTarget() const { return CurrentTarget.Get(); }
+        void SetCurrentTarget(AActor* NewTarget) { CurrentTarget = NewTarget; }
+
+    protected:
+        virtual void BeginPlay() override;
+
+        UFUNCTION()
+        void HandleDeath(AActor* Killer);
+
+        UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Stats")
+        TObjectPtr<UHealthComponent> Health;
+
+        UPROPERTY(EditDefaultsOnly, Category = "AI")
+        TObjectPtr<UBehaviorTree> BehaviorTree;
+
+        UPROPERTY(EditDefaultsOnly, Category = "Combat")
+        TSubclassOf<AWeaponBase> WeaponClass;
+
+        UPROPERTY(Transient)
+        TObjectPtr<AWeaponBase> Weapon;
+
+        UPROPERTY(EditDefaultsOnly, Category = "Loot")
+        TArray<TObjectPtr<UItemData>> LootTable;
+
+        UPROPERTY(Transient)
+        UMaterialInstanceDynamic* HitFlashMaterial = nullptr;
+
+    private:
+        // the player can die or leave; a weak pointer reads as null then
+        TWeakObjectPtr<AActor> CurrentTarget;
+    """, """
+    #include "Characters/EnemyBase.h"
+    #include "AI/EnemyAIController.h"
+    #include "Combat/WeaponBase.h"
+    #include "Components/HealthComponent.h"
+    #include "Items/PickupBase.h"
+    #include "Items/ItemData.h"
+
+    AEnemyBase::AEnemyBase()
+    {
+        Health = CreateDefaultSubobject<UHealthComponent>(TEXT("Health"));
+        AIControllerClass = AEnemyAIController::StaticClass();
+        AutoPossessAI = EAutoPossessAI::PlacedInWorldOrSpawned;
+    }
+
+    void AEnemyBase::BeginPlay()
+    {
+        Super::BeginPlay();
+        Health->OnDied.AddDynamic(this, &AEnemyBase::HandleDeath);
+        HitFlashMaterial = GetMesh()->CreateDynamicMaterialInstance(0);
+        if (WeaponClass)
+        {
+            FActorSpawnParameters Params;
+            Params.Owner = this;
+            Params.Instigator = this;
+            Weapon = GetWorld()->SpawnActor<AWeaponBase>(WeaponClass, GetActorTransform(), Params);
+            Weapon->AttachToComponent(GetMesh(), FAttachmentTransformRules::SnapToTargetNotIncludingScale, TEXT("hand_r"));
+        }
+    }
+
+    void AEnemyBase::HandleDeath(AActor* Killer)
+    {
+        if (LootTable.Num() > 0)
+        {
+            UItemData* Drop = LootTable[FMath::RandRange(0, LootTable.Num() - 1)];
+            APickupBase::SpawnFor(GetWorld(), Drop, GetActorLocation());
+        }
+        if (Weapon)
+        {
+            Weapon->Destroy();
+        }
+        SetLifeSpan(2.f);
+    }
+    """),
+    "EnemyAIController": ("AI", "AAIController", "AIController.h", """
+    public:
+        AEnemyAIController();
+
+    protected:
+        virtual void OnPossess(APawn* InPawn) override;
+
+        UFUNCTION()
+        void OnTargetPerceived(AActor* Actor, FAIStimulus Stimulus);
+
+        UPROPERTY(VisibleAnywhere, Category = "AI")
+        TObjectPtr<UAIPerceptionComponent> Perception;
+
+        UPROPERTY(EditDefaultsOnly, Category = "AI")
+        FName TargetKey = TEXT("Target");
+    """, """
+    #include "AI/EnemyAIController.h"
+    #include "BehaviorTree/BlackboardComponent.h"
+    #include "Characters/EnemyBase.h"
+    #include "Perception/AIPerceptionComponent.h"
+
+    AEnemyAIController::AEnemyAIController()
+    {
+        Perception = CreateDefaultSubobject<UAIPerceptionComponent>(TEXT("Perception"));
+    }
+
+    void AEnemyAIController::OnPossess(APawn* InPawn)
+    {
+        Super::OnPossess(InPawn);
+        Perception->OnTargetPerceptionUpdated.AddDynamic(this, &AEnemyAIController::OnTargetPerceived);
+        if (AEnemyBase* Enemy = Cast<AEnemyBase>(InPawn))
+        {
+            RunBehaviorTree(Enemy->GetBehaviorTree());
+        }
+    }
+
+    void AEnemyAIController::OnTargetPerceived(AActor* Actor, FAIStimulus Stimulus)
+    {
+        AEnemyBase* Enemy = Cast<AEnemyBase>(GetPawn());
+        if (!Enemy || !Actor || !Actor->ActorHasTag(TEXT("Player")))
+        {
+            return;
+        }
+        AActor* NewTarget = Stimulus.WasSuccessfullySensed() ? Actor : nullptr;
+        Enemy->SetCurrentTarget(NewTarget);
+        GetBlackboardComponent()->SetValueAsObject(TargetKey, NewTarget);
+    }
+    """),
+    "BTTask_Attack": ("AI", "UBTTaskNode", "BehaviorTree/BTTaskNode.h", """
+    public:
+        UBTTask_Attack();
+
+        virtual EBTNodeResult::Type ExecuteTask(UBehaviorTreeComponent& OwnerComp, uint8* NodeMemory) override;
+
+    protected:
+        UPROPERTY(EditAnywhere, Category = "Attack")
+        float MaxRange = 180.f;
+    """, """
+    #include "AI/BTTask_Attack.h"
+    #include "AIController.h"
+    #include "Characters/EnemyBase.h"
+    #include "Combat/WeaponBase.h"
+
+    UBTTask_Attack::UBTTask_Attack()
+    {
+        NodeName = TEXT("Attack Target");
+    }
+
+    EBTNodeResult::Type UBTTask_Attack::ExecuteTask(UBehaviorTreeComponent& OwnerComp, uint8* NodeMemory)
+    {
+        AEnemyBase* Enemy = Cast<AEnemyBase>(OwnerComp.GetAIOwner()->GetPawn());
+        AActor* Target = Enemy ? Enemy->GetCurrentTarget() : nullptr;
+        if (!Target || Enemy->GetDistanceTo(Target) > MaxRange)
+        {
+            return EBTNodeResult::Failed;
+        }
+        TArray<AActor*> Attached;
+        Enemy->GetAttachedActors(Attached);
+        for (AActor* Child : Attached)
+        {
+            if (AWeaponBase* Weapon = Cast<AWeaponBase>(Child))
+            {
+                Weapon->Fire();
+                return EBTNodeResult::Succeeded;
+            }
+        }
+        return EBTNodeResult::Failed;
+    }
+    """),
+    "HealthComponent": ("Components", "UActorComponent", "Components/ActorComponent.h", """
+    public:
+        UHealthComponent();
+
+        void ApplyDamage(float Amount, AActor* Instigator);
+        void Heal(float Amount);
+        bool IsDead() const { return Current <= 0.f; }
+        float GetFraction() const { return Max > 0.f ? Current / Max : 0.f; }
+
+        UPROPERTY(BlueprintAssignable, Category = "Health")
+        FOnHealthChanged OnHealthChanged;
+
+        UPROPERTY(BlueprintAssignable, Category = "Health")
+        FOnDied OnDied;
+
+    protected:
+        virtual void BeginPlay() override;
+
+        UPROPERTY(EditDefaultsOnly, Category = "Health")
+        float Max = 100.f;
+
+        UPROPERTY(VisibleInstanceOnly, Category = "Health")
+        float Current = 0.f;
+    """, """
+    #include "Components/HealthComponent.h"
+
+    UHealthComponent::UHealthComponent()
+    {
+        PrimaryComponentTick.bCanEverTick = false;
+    }
+
+    void UHealthComponent::BeginPlay()
+    {
+        Super::BeginPlay();
+        Current = Max;
+    }
+
+    void UHealthComponent::ApplyDamage(float Amount, AActor* Instigator)
+    {
+        if (IsDead() || Amount <= 0.f)
+        {
+            return;
+        }
+        Current = FMath::Max(Current - Amount, 0.f);
+        OnHealthChanged.Broadcast(Current, Max);
+        if (IsDead())
+        {
+            OnDied.Broadcast(Instigator);
+        }
+    }
+
+    void UHealthComponent::Heal(float Amount)
+    {
+        if (!IsDead())
+        {
+            Current = FMath::Min(Current + Amount, Max);
+            OnHealthChanged.Broadcast(Current, Max);
+        }
+    }
+    """),
+    "InventoryComponent": ("Components", "UActorComponent", "Components/ActorComponent.h", """
+    public:
+        bool AddItem(UItemData* Item, int32 Count = 1);
+        bool RemoveItem(UItemData* Item, int32 Count = 1);
+        int32 CountOf(const UItemData* Item) const;
+
+        UPROPERTY(BlueprintAssignable, Category = "Inventory")
+        FOnInventoryChanged OnInventoryChanged;
+
+    protected:
+        UPROPERTY(EditDefaultsOnly, Category = "Inventory")
+        int32 Capacity = 24;
+
+        UPROPERTY(VisibleInstanceOnly, Category = "Inventory")
+        TMap<TObjectPtr<UItemData>, int32> Items;
+    """, """
+    #include "Components/InventoryComponent.h"
+    #include "Items/ItemData.h"
+
+    bool UInventoryComponent::AddItem(UItemData* Item, int32 Count)
+    {
+        if (!Item || Count <= 0 || (!Items.Contains(Item) && Items.Num() >= Capacity))
+        {
+            return false;
+        }
+        Items.FindOrAdd(Item) += Count;
+        OnInventoryChanged.Broadcast();
+        return true;
+    }
+
+    bool UInventoryComponent::RemoveItem(UItemData* Item, int32 Count)
+    {
+        int32* Have = Items.Find(Item);
+        if (!Have || *Have < Count)
+        {
+            return false;
+        }
+        *Have -= Count;
+        if (*Have == 0)
+        {
+            Items.Remove(Item);
+        }
+        OnInventoryChanged.Broadcast();
+        return true;
+    }
+
+    int32 UInventoryComponent::CountOf(const UItemData* Item) const
+    {
+        const int32* Have = Items.Find(Item);
+        return Have ? *Have : 0;
+    }
+    """),
+    "StatusEffectComponent": ("Components", "UActorComponent", "Components/ActorComponent.h", """
+    public:
+        UStatusEffectComponent();
+
+        void Apply(const FStatusEffectSpec& Spec);
+        bool Has(FName EffectName) const;
+
+        virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
+
+    protected:
+        UPROPERTY(VisibleInstanceOnly, Category = "Effects")
+        TArray<FStatusEffectSpec> Active;
+    """, """
+    #include "Components/StatusEffectComponent.h"
+    #include "Components/HealthComponent.h"
+
+    UStatusEffectComponent::UStatusEffectComponent()
+    {
+        PrimaryComponentTick.bCanEverTick = true;
+    }
+
+    void UStatusEffectComponent::Apply(const FStatusEffectSpec& Spec)
+    {
+        for (FStatusEffectSpec& Existing : Active)
+        {
+            if (Existing.Name == Spec.Name)
+            {
+                Existing.TimeLeft = FMath::Max(Existing.TimeLeft, Spec.Duration);
+                return;
+            }
+        }
+        FStatusEffectSpec& Added = Active.Add_GetRef(Spec);
+        Added.TimeLeft = Spec.Duration;
+    }
+
+    bool UStatusEffectComponent::Has(FName EffectName) const
+    {
+        return Active.ContainsByPredicate([EffectName](const FStatusEffectSpec& S) { return S.Name == EffectName; });
+    }
+
+    void UStatusEffectComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
+    {
+        Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+        UHealthComponent* Health = GetOwner()->FindComponentByClass<UHealthComponent>();
+        for (int32 i = Active.Num() - 1; i >= 0; --i)
+        {
+            FStatusEffectSpec& Effect = Active[i];
+            if (Health && Effect.DamagePerSecond > 0.f)
+            {
+                Health->ApplyDamage(Effect.DamagePerSecond * DeltaTime, nullptr);
+            }
+            Effect.TimeLeft -= DeltaTime;
+            if (Effect.TimeLeft <= 0.f)
+            {
+                Active.RemoveAt(i);
+            }
+        }
+    }
+    """),
+    "DamageModel": ("Combat", "UObject", "UObject/Object.h", """
+    public:
+        // Final damage after crits, armor and the target's status effects.
+        virtual float Compute(float BaseDamage, const AActor* Target, bool& bOutCritical) const;
+
+    protected:
+        UPROPERTY(EditDefaultsOnly, Category = "Damage")
+        float CritChance = 0.1f;
+
+        UPROPERTY(EditDefaultsOnly, Category = "Damage")
+        float CritMultiplier = 2.f;
+
+        UPROPERTY(EditDefaultsOnly, Category = "Damage")
+        float BurningBonus = 0.25f;
+    """, """
+    #include "Combat/DamageModel.h"
+    #include "Components/StatusEffectComponent.h"
+
+    float UDamageModel::Compute(float BaseDamage, const AActor* Target, bool& bOutCritical) const
+    {
+        bOutCritical = FMath::FRand() < CritChance;
+        float Damage = bOutCritical ? BaseDamage * CritMultiplier : BaseDamage;
+        if (const UStatusEffectComponent* Effects = Target ? Target->FindComponentByClass<UStatusEffectComponent>() : nullptr)
+        {
+            if (Effects->Has(TEXT("Burning")))
+            {
+                Damage *= 1.f + BurningBonus;
+            }
+        }
+        return Damage;
+    }
+    """),
+    "WeaponBase": ("Combat", "AActor", "GameFramework/Actor.h", """
+    public:
+        AWeaponBase();
+
+        void Fire();
+        bool CanFire() const;
+
+    protected:
+        virtual void BeginPlay() override;
+
+        void DealDamage(AActor* Victim, const FVector& HitLocation);
+
+        UPROPERTY(VisibleAnywhere, Category = "Weapon")
+        TObjectPtr<USkeletalMeshComponent> Mesh;
+
+        UPROPERTY(EditDefaultsOnly, Category = "Weapon")
+        float BaseDamage = 20.f;
+
+        UPROPERTY(EditDefaultsOnly, Category = "Weapon")
+        float Cooldown = 0.6f;
+
+        UPROPERTY(EditDefaultsOnly, Category = "Weapon")
+        float Reach = 220.f;
+
+        UPROPERTY(EditDefaultsOnly, Category = "Weapon")
+        TSubclassOf<UDamageModel> DamageModelClass;
+
+        UPROPERTY(EditDefaultsOnly, Category = "Weapon")
+        TSubclassOf<AProjectileBase> ProjectileClass;
+
+        UPROPERTY(EditDefaultsOnly, Category = "Weapon")
+        FStatusEffectSpec OnHitEffect;
+
+        UPROPERTY(EditDefaultsOnly, Category = "Effects")
+        TObjectPtr<UNiagaraSystem> HitEffect;
+
+        UPROPERTY(EditDefaultsOnly, Category = "Effects")
+        TObjectPtr<USoundBase> SwingSound;
+
+        {damage_model}
+
+    private:
+        float LastFireTime = -1000.f;
+    """, """
+    #include "Combat/WeaponBase.h"
+    #include "Combat/DamageModel.h"
+    #include "Combat/ProjectileBase.h"
+    #include "Components/HealthComponent.h"
+    #include "Components/StatusEffectComponent.h"
+    #include "Engine/OverlapResult.h"
+    #include "Kismet/GameplayStatics.h"
+    #include "NiagaraFunctionLibrary.h"
+
+    AWeaponBase::AWeaponBase()
+    {
+        Mesh = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("Mesh"));
+        Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        RootComponent = Mesh;
+        DamageModelClass = UDamageModel::StaticClass();
+    }
+
+    void AWeaponBase::BeginPlay()
+    {
+        Super::BeginPlay();
+        // one damage model per weapon, so designers can give a weapon its own crit rules
+        DamageModel = NewObject<UDamageModel>(this, DamageModelClass);
+    }
+
+    bool AWeaponBase::CanFire() const
+    {
+        return GetWorld()->GetTimeSeconds() - LastFireTime >= Cooldown;
+    }
+
+    void AWeaponBase::Fire()
+    {
+        if (!CanFire())
+        {
+            return;
+        }
+        LastFireTime = GetWorld()->GetTimeSeconds();
+        UGameplayStatics::PlaySoundAtLocation(this, SwingSound, GetActorLocation());
+        if (ProjectileClass)
+        {
+            FActorSpawnParameters Params;
+            Params.Owner = this;
+            Params.Instigator = GetInstigator();
+            GetWorld()->SpawnActor<AProjectileBase>(ProjectileClass, Mesh->GetSocketTransform(TEXT("Muzzle")), Params);
+            return;
+        }
+        TArray<FOverlapResult> Hits;
+        const FVector Center = GetActorLocation() + GetActorForwardVector() * Reach * 0.5f;
+        GetWorld()->OverlapMultiByChannel(Hits, Center, FQuat::Identity, ECC_Pawn, FCollisionShape::MakeSphere(Reach * 0.5f));
+        for (const FOverlapResult& Hit : Hits)
+        {
+            AActor* Victim = Hit.GetActor();
+            if (Victim && Victim != GetOwner())
+            {
+                DealDamage(Victim, Victim->GetActorLocation());
+            }
+        }
+    }
+
+    void AWeaponBase::DealDamage(AActor* Victim, const FVector& HitLocation)
+    {
+        UHealthComponent* Health = Victim->FindComponentByClass<UHealthComponent>();
+        if (!Health)
+        {
+            return;
+        }
+        bool bCritical = false;
+        const float Damage = DamageModel->Compute(BaseDamage, Victim, bCritical);
+        Health->ApplyDamage(Damage, GetOwner());
+        if (UStatusEffectComponent* Effects = Victim->FindComponentByClass<UStatusEffectComponent>())
+        {
+            if (!OnHitEffect.Name.IsNone())
+            {
+                Effects->Apply(OnHitEffect);
+            }
+        }
+        UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, HitEffect, HitLocation);
+    }
+    """),
+    "ProjectileBase": ("Combat", "AActor", "GameFramework/Actor.h", """
+    public:
+        AProjectileBase();
+
+    protected:
+        virtual void BeginPlay() override;
+
+        UFUNCTION()
+        void OnHit(UPrimitiveComponent* HitComp, AActor* OtherActor, UPrimitiveComponent* OtherComp, FVector NormalImpulse,
+                   const FHitResult& Hit);
+
+        UPROPERTY(VisibleAnywhere, Category = "Projectile")
+        TObjectPtr<USphereComponent> Collision;
+
+        UPROPERTY(VisibleAnywhere, Category = "Projectile")
+        TObjectPtr<UProjectileMovementComponent> Movement;
+
+        UPROPERTY(EditDefaultsOnly, Category = "Projectile")
+        float Damage = 15.f;
+
+        UPROPERTY(EditDefaultsOnly, Category = "Projectile")
+        float LifeSeconds = 4.f;
+    """, """
+    #include "Combat/ProjectileBase.h"
+    #include "Components/HealthComponent.h"
+    #include "Components/SphereComponent.h"
+    #include "GameFramework/ProjectileMovementComponent.h"
+
+    AProjectileBase::AProjectileBase()
+    {
+        Collision = CreateDefaultSubobject<USphereComponent>(TEXT("Collision"));
+        Collision->InitSphereRadius(8.f);
+        Collision->SetCollisionProfileName(TEXT("Projectile"));
+        RootComponent = Collision;
+        Movement = CreateDefaultSubobject<UProjectileMovementComponent>(TEXT("Movement"));
+        Movement->InitialSpeed = 2400.f;
+        Movement->MaxSpeed = 2400.f;
+        Movement->ProjectileGravityScale = 0.2f;
+    }
+
+    void AProjectileBase::BeginPlay()
+    {
+        Super::BeginPlay();
+        SetLifeSpan(LifeSeconds);
+        Collision->OnComponentHit.AddDynamic(this, &AProjectileBase::OnHit);
+    }
+
+    void AProjectileBase::OnHit(UPrimitiveComponent* HitComp, AActor* OtherActor, UPrimitiveComponent* OtherComp,
+                                FVector NormalImpulse, const FHitResult& Hit)
+    {
+        if (OtherActor && OtherActor != GetInstigator())
+        {
+            if (UHealthComponent* Health = OtherActor->FindComponentByClass<UHealthComponent>())
+            {
+                Health->ApplyDamage(Damage, GetInstigator());
+            }
+        }
+        Destroy();
+    }
+    """),
+    "ItemData": ("Items", "UPrimaryDataAsset", "Engine/DataAsset.h", """
+    public:
+        UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Item")
+        FText DisplayName;
+
+        UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Item")
+        FText Description;
+
+        UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Item")
+        TSoftObjectPtr<UTexture2D> Icon;
+
+        UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Item")
+        TObjectPtr<UStaticMesh> PickupMesh;
+
+        UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Item")
+        int32 MaxStack = 99;
+
+        UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Item")
+        float HealAmount = 0.f;
+
+        virtual FPrimaryAssetId GetPrimaryAssetId() const override;
+    """, """
+    #include "Items/ItemData.h"
+
+    FPrimaryAssetId UItemData::GetPrimaryAssetId() const
+    {
+        return FPrimaryAssetId(TEXT("Item"), GetFName());
+    }
+    """),
+    "PickupBase": ("Items", "AActor", "GameFramework/Actor.h", """
+    public:
+        APickupBase();
+
+        static APickupBase* SpawnFor(UWorld* World, UItemData* Item, const FVector& Location);
+
+    protected:
+        UFUNCTION()
+        void OnOverlap(UPrimitiveComponent* Comp, AActor* Other, UPrimitiveComponent* OtherComp, int32 BodyIndex, bool bSweep,
+                       const FHitResult& Sweep);
+
+        UPROPERTY(VisibleAnywhere, Category = "Pickup")
+        TObjectPtr<USphereComponent> Trigger;
+
+        UPROPERTY(VisibleAnywhere, Category = "Pickup")
+        TObjectPtr<UStaticMeshComponent> Mesh;
+
+        UPROPERTY(EditAnywhere, Category = "Pickup")
+        TObjectPtr<UItemData> Item;
+    """, """
+    #include "Items/PickupBase.h"
+    #include "Characters/EmberCharacter.h"
+    #include "Components/InventoryComponent.h"
+    #include "Components/SphereComponent.h"
+    #include "Items/ItemData.h"
+
+    APickupBase::APickupBase()
+    {
+        Trigger = CreateDefaultSubobject<USphereComponent>(TEXT("Trigger"));
+        Trigger->InitSphereRadius(60.f);
+        Trigger->SetCollisionProfileName(TEXT("OverlapAllDynamic"));
+        RootComponent = Trigger;
+        Mesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Mesh"));
+        Mesh->SetupAttachment(Trigger);
+        Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Trigger->OnComponentBeginOverlap.AddDynamic(this, &APickupBase::OnOverlap);
+    }
+
+    APickupBase* APickupBase::SpawnFor(UWorld* World, UItemData* Item, const FVector& Location)
+    {
+        APickupBase* Pickup = World->SpawnActor<APickupBase>(Location, FRotator::ZeroRotator);
+        if (Pickup)
+        {
+            Pickup->Item = Item;
+            Pickup->Mesh->SetStaticMesh(Item ? Item->PickupMesh : nullptr);
+        }
+        return Pickup;
+    }
+
+    void APickupBase::OnOverlap(UPrimitiveComponent* Comp, AActor* Other, UPrimitiveComponent* OtherComp, int32 BodyIndex,
+                                bool bSweep, const FHitResult& Sweep)
+    {
+        AEmberCharacter* Player = Cast<AEmberCharacter>(Other);
+        if (Player && Item && Player->GetInventory()->AddItem(Item))
+        {
+            Destroy();
+        }
+    }
+    """),
+    "EmberHUDWidget": ("UI", "UUserWidget", "Blueprint/UserWidget.h", """
+    protected:
+        virtual void NativeConstruct() override;
+
+        UFUNCTION()
+        void OnHealthChanged(float Current, float Max);
+
+        UPROPERTY(meta = (BindWidget))
+        TObjectPtr<UProgressBar> HealthBar;
+
+        UPROPERTY(meta = (BindWidget))
+        TObjectPtr<UTextBlock> GoldText;
+
+        UPROPERTY(meta = (BindWidgetAnim), Transient)
+        TObjectPtr<UWidgetAnimation> DamageFlash;
+    """, """
+    #include "UI/EmberHUDWidget.h"
+    #include "Animation/WidgetAnimation.h"
+    #include "Characters/EmberCharacter.h"
+    #include "Components/HealthComponent.h"
+    #include "Components/ProgressBar.h"
+    #include "Components/TextBlock.h"
+
+    void UEmberHUDWidget::NativeConstruct()
+    {
+        Super::NativeConstruct();
+        if (AEmberCharacter* Player = Cast<AEmberCharacter>(GetOwningPlayerPawn()))
+        {
+            Player->GetHealth()->OnHealthChanged.AddDynamic(this, &UEmberHUDWidget::OnHealthChanged);
+        }
+    }
+
+    void UEmberHUDWidget::OnHealthChanged(float Current, float Max)
+    {
+        HealthBar->SetPercent(Max > 0.f ? Current / Max : 0.f);
+        PlayAnimation(DamageFlash);
+    }
+    """),
+}
+
+UE_FORWARD = {  # forward declarations each header needs
+    "EmberGameInstance": ["UEmberSaveGame"], "EmberPlayerController": ["UInputMappingContext", "UInputAction", "UEmberHUDWidget"],
+    "EmberCharacter": ["USpringArmComponent", "UCameraComponent", "UHealthComponent", "UInventoryComponent",
+                       "UStatusEffectComponent", "AWeaponBase", "UInputAction", "struct FInputActionValue"],
+    "EnemyBase": ["UHealthComponent", "UBehaviorTree", "AWeaponBase", "UItemData", "UMaterialInstanceDynamic"],
+    "EnemyAIController": ["UAIPerceptionComponent"], "InventoryComponent": ["UItemData"],
+    "WeaponBase": ["UDamageModel", "AProjectileBase", "UNiagaraSystem", "USoundBase"],
+    "ProjectileBase": ["USphereComponent", "UProjectileMovementComponent"], "ItemData": ["UTexture2D", "UStaticMesh"],
+    "PickupBase": ["USphereComponent", "UItemData"], "EmberHUDWidget": ["UProgressBar", "UTextBlock", "UWidgetAnimation"],
+}
+UE_EXTRA_INCLUDES = {"EnemyAIController": ['"Perception/AIPerceptionTypes.h"'],
+                     "StatusEffectComponent": ['"Components/StatusEffectSpec.h"'],
+                     "WeaponBase": ['"Components/StatusEffectSpec.h"']}
+UE_PRELUDE = {  # delegate declarations before the class
+    "HealthComponent": ["DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnHealthChanged, float, Current, float, Max);",
+                        "DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnDied, AActor*, Killer);"],
+    "InventoryComponent": ["DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnInventoryChanged);"],
+}
+UE_SPECIFIERS = {"HealthComponent": "ClassGroup = (Ember), meta = (BlueprintSpawnableComponent)",
+                 "InventoryComponent": "ClassGroup = (Ember), meta = (BlueprintSpawnableComponent)",
+                 "StatusEffectComponent": "ClassGroup = (Ember), meta = (BlueprintSpawnableComponent)",
+                 "DamageModel": "Blueprintable", "ItemData": "BlueprintType", "EmberHUDWidget": "Abstract"}
+UE_DAMAGE_MODEL_BAD = "UDamageModel* DamageModel = nullptr;"
+UE_DAMAGE_MODEL_FIXED = "UPROPERTY(Transient)\n    TObjectPtr<UDamageModel> DamageModel;"
+
+
+def ue_prefix(base: str) -> str:
+    return base[0] if base[0] in "AU" else "U"
+
+
+def ue_class(name: str, broken: bool) -> tuple[str, str, str, str]:
+    folder, base, base_include, body, cpp = UE_CLASSES[name]
+    cls = ue_prefix(base) + name
+    api = UE_MOD.upper() + "_API"
+    body = textwrap.dedent(body).strip("\n")
+    body = body.replace("{damage_model}", UE_DAMAGE_MODEL_BAD if broken else UE_DAMAGE_MODEL_FIXED)
+    lines = ["#pragma once", "", '#include "CoreMinimal.h"', f'#include "{base_include}"']
+    lines += [f"#include {inc}" for inc in UE_EXTRA_INCLUDES.get(name, [])]
+    lines += [f'#include "{name}.generated.h"', ""]
+    if name in UE_FORWARD:
+        lines += [(f if f.startswith("struct ") else f"class {f}") + ";" for f in UE_FORWARD[name]] + [""]
+    if name in UE_PRELUDE:
+        lines += UE_PRELUDE[name] + [""]
+    lines += [f"UCLASS({UE_SPECIFIERS.get(name, '')})", f"class {api} {cls} : public {base}", "{",
+              "    GENERATED_BODY()", ""]
+    lines += body.split("\n")
+    lines += ["};", ""]
+    header = tabs("\n".join(lines))
+    cpp = tabs(textwrap.dedent(cpp).lstrip("\n"))
+    return (f"Source/{UE_MOD}/Public/{folder}/{name}.h", header, f"Source/{UE_MOD}/Private/{folder}/{name}.cpp", cpp)
+
+
+def unreal_project(broken: bool) -> Tree:
+    t = Tree()
+    t.add(f"{UE_MOD}.uproject", """
+        {
+        	"FileVersion": 3,
+        	"EngineAssociation": "5.6",
+        	"Category": "",
+        	"Description": "Emberfall: a third-person action game",
+        	"Modules": [
+        		{
+        			"Name": "Emberfall",
+        			"Type": "Runtime",
+        			"LoadingPhase": "Default",
+        			"AdditionalDependencies": ["Engine", "AIModule", "UMG"]
+        		}
+        	],
+        	"Plugins": [
+        		{"Name": "EnhancedInput", "Enabled": true},
+        		{"Name": "Niagara", "Enabled": true},
+        		{"Name": "ModelingToolsEditorMode", "Enabled": true, "TargetAllowList": ["Editor"]}
+        	]
+        }
+        """)
+    for target, kind in ((UE_MOD, "Game"), (UE_MOD + "Editor", "Editor")):
+        t.add(f"Source/{target}.Target.cs", f"""
+            using UnrealBuildTool;
+
+            public class {target}Target : TargetRules
+            {{
+                public {target}Target(TargetInfo Target) : base(Target)
+                {{
+                    Type = TargetType.{kind};
+                    DefaultBuildSettings = BuildSettingsVersion.Latest;
+                    IncludeOrderVersion = EngineIncludeOrderVersion.Latest;
+                    ExtraModuleNames.Add("{UE_MOD}");
+                }}
+            }}
+            """, indent_tabs=True)
+    t.add(f"Source/{UE_MOD}/{UE_MOD}.Build.cs", f"""
+        using UnrealBuildTool;
+
+        public class {UE_MOD} : ModuleRules
+        {{
+            public {UE_MOD}(ReadOnlyTargetRules Target) : base(Target)
+            {{
+                PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
+                PublicIncludePaths.Add(ModuleDirectory + "/Public");
+                PublicDependencyModuleNames.AddRange(new string[] {{
+                    "Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput", "AIModule", "GameplayTasks",
+                    "NavigationSystem", "UMG", "Niagara"
+                }});
+                PrivateDependencyModuleNames.AddRange(new string[] {{ "Slate", "SlateCore" }});
+            }}
+        }}
+        """, indent_tabs=True)
+    t.add(f"Source/{UE_MOD}/Public/{UE_MOD}.h", '#pragma once\n\n#include "CoreMinimal.h"\n\nDECLARE_LOG_CATEGORY_EXTERN(LogEmber, Log, All);\n')
+    t.add(f"Source/{UE_MOD}/Private/{UE_MOD}.cpp", f'#include "{UE_MOD}.h"\n#include "Modules/ModuleManager.h"\n\n'
+          f'IMPLEMENT_PRIMARY_GAME_MODULE(FDefaultGameModuleImpl, {UE_MOD}, "{UE_MOD}");\n\nDEFINE_LOG_CATEGORY(LogEmber);\n')
+    t.add(f"Source/{UE_MOD}/Public/Components/StatusEffectSpec.h", """
+        #pragma once
+
+        #include "CoreMinimal.h"
+        #include "StatusEffectSpec.generated.h"
+
+        USTRUCT(BlueprintType)
+        struct FStatusEffectSpec
+        {
+            GENERATED_BODY()
+
+            UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Effect")
+            FName Name;
+
+            UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Effect")
+            float Duration = 3.f;
+
+            UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Effect")
+            float DamagePerSecond = 0.f;
+
+            UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Effect")
+            float SpeedMultiplier = 1.f;
+
+            UPROPERTY(Transient)
+            float TimeLeft = 0.f;
+        };
+        """, indent_tabs=True)
+    for name in UE_CLASSES:
+        h, header, c, cpp = ue_class(name, broken)
+        t.add(h, header)
+        t.add(c, cpp)
+    t.add("Config/DefaultEngine.ini", """
+        [/Script/EngineSettings.GameMapsSettings]
+        GameDefaultMap=/Game/Maps/Ashlands.Ashlands
+        EditorStartupMap=/Game/Maps/Ashlands.Ashlands
+        GlobalDefaultGameMode=/Script/Emberfall.EmberGameMode
+        GameInstanceClass=/Script/Emberfall.EmberGameInstance
+
+        [/Script/Engine.RendererSettings]
+        r.DefaultFeature.AutoExposure=False
+        r.Lumen.HardwareRayTracing=False
+
+        [/Script/Engine.CollisionProfile]
+        +Profiles=(Name="Projectile",CollisionEnabled=QueryOnly,ObjectTypeName="Projectile",CustomResponses=((Channel="Pawn",Response=ECR_Block)))
+        """)
+    t.add("Config/DefaultGame.ini", """
+        [/Script/EngineSettings.GeneralProjectSettings]
+        ProjectName=Emberfall
+        ProjectVersion=0.7.0
+
+        [/Script/Engine.AssetManagerSettings]
+        +PrimaryAssetTypesToScan=(PrimaryAssetType="Item",AssetBaseClass="/Script/Emberfall.ItemData",bHasBlueprintClasses=False,Directories=((Path="/Game/Items")))
+        """)
+    t.add("Config/DefaultInput.ini", """
+        [/Script/Engine.InputSettings]
+        DefaultPlayerInputClass=/Script/EnhancedInput.EnhancedPlayerInput
+        DefaultInputComponentClass=/Script/EnhancedInput.EnhancedInputComponent
+        """)
+    for asset in ("Maps/Ashlands.umap", "Maps/Emberkeep.umap", "Characters/BP_EmberCharacter.uasset",
+                  "Characters/BP_Ashling.uasset", "Characters/BP_CinderBrute.uasset", "AI/BT_Melee.uasset",
+                  "AI/BB_Enemy.uasset", "Weapons/BP_Sword.uasset", "Weapons/BP_EmberBow.uasset",
+                  "Items/DA_HealthTonic.uasset", "Items/DA_EmberShard.uasset", "UI/WBP_HUD.uasset",
+                  "Input/IMC_Default.uasset", "Input/IA_Move.uasset", "Input/IA_Look.uasset", "Input/IA_Attack.uasset"):
+        t.add(f"Content/{asset}", f"placeholder: {asset} (binary asset, stored in Git LFS)\n")
+    t.add(".gitignore", "Binaries/\nIntermediate/\nSaved/\nDerivedDataCache/\n.vs/\n*.sln\n")
+    t.add(".gitattributes", "*.uasset filter=lfs diff=lfs merge=lfs -text\n*.umap filter=lfs diff=lfs merge=lfs -text\n")
+    return t
+
+
+def make_unreal() -> None:
+    task = TASKS / "unreal-gc-crash"
+    unreal_project(broken=True).write(task / "project")
+    fixed = unreal_project(broken=False)
+    sol = Tree()
+    sol.files[UE_BAD_HEADER] = fixed.files[UE_BAD_HEADER]
+    sol.write(task / "solution")
+
+
 # ================================================================ Roblox: one loop that never yields
 
 ROBLOX_WEATHER_LOOP_BAD = """
@@ -3218,20 +4629,574 @@ def make_loc() -> None:
     sol.write(task / "solution")
 
 
+# ================================================================ Localization: Polish .po with the German plural rule
+
+PO_LANGS = ("de", "fr", "pl", "ru", "ja")
+PO_HEADERS = {
+    "de": "nplurals=2; plural=(n != 1);", "fr": "nplurals=2; plural=(n > 1);",
+    "ru": "nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);",
+    "ja": "nplurals=1; plural=0;",
+    "pl": "nplurals=3; plural=(n==1 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);",
+}
+PO_PL_BROKEN_HEADER = "nplurals=2; plural=(n != 1);"  # copied from de.po when the file was started
+
+# (source file, msgid, de, fr, pl, ru, ja)
+PO_SINGULAR = [
+    ("scenes/main_menu.gd", "New Game", "Neues Spiel", "Nouvelle partie", "Nowa gra", "Новая игра", "ニューゲーム"),
+    ("scenes/main_menu.gd", "Continue", "Fortsetzen", "Continuer", "Kontynuuj", "Продолжить", "つづきから"),
+    ("scenes/main_menu.gd", "Settings", "Einstellungen", "Paramètres", "Ustawienia", "Настройки", "設定"),
+    ("scenes/main_menu.gd", "Quit", "Beenden", "Quitter", "Wyjdź", "Выход", "終了"),
+    ("scenes/pause_menu.gd", "Resume", "Weiter", "Reprendre", "Wznów", "Вернуться в игру", "再開"),
+    ("scenes/pause_menu.gd", "Are you sure?", "Bist du sicher?", "Êtes-vous sûr ?", "Czy na pewno?", "Вы уверены?",
+     "よろしいですか？"),
+    ("scenes/pause_menu.gd", "Game saved.", "Spiel gespeichert.", "Partie sauvegardée.", "Gra zapisana.",
+     "Игра сохранена.", "セーブしました。"),
+    ("scenes/settings.gd", "Master volume", "Gesamtlautstärke", "Volume général", "Głośność ogólna", "Общая громкость",
+     "マスター音量"),
+    ("scenes/settings.gd", "Language", "Sprache", "Langue", "Język", "Язык", "言語"),
+    ("scenes/settings.gd", "Fullscreen", "Vollbild", "Plein écran", "Pełny ekran", "Полноэкранный режим", "フルスクリーン"),
+    ("scenes/settings.gd", "Back", "Zurück", "Retour", "Wstecz", "Назад", "戻る"),
+    ("ui/inventory.gd", "Inventory", "Inventar", "Inventaire", "Ekwipunek", "Инвентарь", "持ち物"),
+    ("ui/inventory.gd", "Equip", "Ausrüsten", "Équiper", "Załóż", "Экипировать", "装備する"),
+    ("ui/inventory.gd", "Drop", "Ablegen", "Jeter", "Upuść", "Выбросить", "捨てる"),
+    ("ui/shop.gd", "Shop", "Laden", "Boutique", "Sklep", "Магазин", "ショップ"),
+    ("ui/shop.gd", "Buy", "Kaufen", "Acheter", "Kup", "Купить", "買う"),
+    ("ui/shop.gd", "Sell", "Verkaufen", "Vendre", "Sprzedaj", "Продать", "売る"),
+    ("ui/shop.gd", "Not enough gold.", "Nicht genug Gold.", "Pas assez d'or.", "Za mało złota.", "Недостаточно золота.",
+     "ゴールドが足りません。"),
+    ("ui/hud.gd", "Health", "Gesundheit", "Santé", "Zdrowie", "Здоровье", "体力"),
+    ("ui/hud.gd", "Level %d", "Stufe %d", "Niveau %d", "Poziom %d", "Уровень %d", "レベル %d"),
+    ("ui/hud.gd", "Press %s to interact", "Drücke %s zum Interagieren", "Appuyez sur %s pour interagir",
+     "Naciśnij %s, aby wejść w interakcję", "Нажмите %s, чтобы взаимодействовать", "%s で調べる"),
+    ("ui/quest_log.gd", "Quest log", "Questbuch", "Journal de quêtes", "Dziennik zadań", "Журнал заданий", "クエストログ"),
+    ("ui/quest_log.gd", "Quest complete!", "Quest abgeschlossen!", "Quête terminée !", "Zadanie ukończone!",
+     "Задание выполнено!", "クエスト達成！"),
+    ("world/lantern.gd", "You found the lantern!", "Du hast die Laterne gefunden!", "Vous avez trouvé la lanterne !",
+     "Znalazłeś latarnię!", "Вы нашли фонарь!", "ランタンを手に入れた！"),
+    ("world/bridge.gd", "The bridge is out.", "Die Brücke ist eingestürzt.", "Le pont est effondré.", "Most jest zerwany.",
+     "Мост разрушен.", "橋が落ちている。"),
+]
+# (source file, msgid, msgid_plural, {lang: forms}); pl has its third form ("many": 5, 12, 25 ...) last
+PO_PLURAL = [
+    ("ui/hud.gd", "%d coin", "%d coins", {
+        "de": ["%d Münze", "%d Münzen"], "fr": ["%d pièce", "%d pièces"],
+        "pl": ["%d moneta", "%d monety", "%d monet"], "ru": ["%d монета", "%d монеты", "%d монет"], "ja": ["%d ゴールド"]}),
+    ("ui/hud.gd", "%d life left", "%d lives left", {
+        "de": ["Noch %d Leben", "Noch %d Leben"], "fr": ["%d vie restante", "%d vies restantes"],
+        "pl": ["Zostało %d życie", "Zostały %d życia", "Zostało %d żyć"],
+        "ru": ["Осталась %d жизнь", "Осталось %d жизни", "Осталось %d жизней"], "ja": ["残りライフ %d"]}),
+    ("ui/inventory.gd", "%d arrow", "%d arrows", {
+        "de": ["%d Pfeil", "%d Pfeile"], "fr": ["%d flèche", "%d flèches"],
+        "pl": ["%d strzała", "%d strzały", "%d strzał"], "ru": ["%d стрела", "%d стрелы", "%d стрел"], "ja": ["矢 %d 本"]}),
+    ("ui/inventory.gd", "%d potion", "%d potions", {
+        "de": ["%d Trank", "%d Tränke"], "fr": ["%d potion", "%d potions"],
+        "pl": ["%d mikstura", "%d mikstury", "%d mikstur"], "ru": ["%d зелье", "%d зелья", "%d зелий"],
+        "ja": ["ポーション %d 個"]}),
+    ("world/timed_door.gd", "%d second left", "%d seconds left", {
+        "de": ["Noch %d Sekunde", "Noch %d Sekunden"], "fr": ["%d seconde restante", "%d secondes restantes"],
+        "pl": ["Została %d sekunda", "Zostały %d sekundy", "Zostało %d sekund"],
+        "ru": ["Осталась %d секунда", "Осталось %d секунды", "Осталось %d секунд"], "ja": ["残り %d 秒"]}),
+    ("ui/quest_log.gd", "%d chest opened", "%d chests opened", {
+        "de": ["%d Truhe geöffnet", "%d Truhen geöffnet"], "fr": ["%d coffre ouvert", "%d coffres ouverts"],
+        "pl": ["%d skrzynia otwarta", "%d skrzynie otwarte", "%d skrzyń otwartych"],
+        "ru": ["Открыт %d сундук", "Открыто %d сундука", "Открыто %d сундуков"], "ja": ["宝箱を %d 個開けた"]}),
+    ("ui/quest_log.gd", "%d minute played", "%d minutes played", {
+        "de": ["%d Minute gespielt", "%d Minuten gespielt"], "fr": ["%d minute jouée", "%d minutes jouées"],
+        "pl": ["%d minuta gry", "%d minuty gry", "%d minut gry"],
+        "ru": ["%d минута в игре", "%d минуты в игре", "%d минут в игре"], "ja": ["プレイ時間 %d 分"]}),
+]
+PO_LANG_NAMES = {"de": "German", "fr": "French", "pl": "Polish", "ru": "Russian", "ja": "Japanese"}
+
+
+def po_quote(s: str) -> str:
+    return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def po_file(lang: str | None, broken: bool) -> str:
+    """messages.pot when lang is None, else a translated .po."""
+    header = ["Project-Id-Version: Lanternlight 1.0", "MIME-Version: 1.0", "Content-Type: text/plain; charset=UTF-8",
+              "Content-Transfer-Encoding: 8bit"]
+    if lang:
+        plural = PO_PL_BROKEN_HEADER if (lang == "pl" and broken) else PO_HEADERS[lang]
+        header += [f"Language: {lang}", f"Language-Team: {PO_LANG_NAMES[lang]}", f"Plural-Forms: {plural}"]
+    out = ["# Lanternlight UI strings." + (f" {PO_LANG_NAMES[lang]} translation." if lang else " Template."),
+           'msgid ""', 'msgstr ""'] + [f'"{h}\\n"' for h in header] + [""]
+    col = {lang_: i for i, lang_ in enumerate(PO_LANGS)}
+    for src, msgid, *texts in PO_SINGULAR:
+        out += [f"#: {src}", f"msgid {po_quote(msgid)}", f"msgstr {po_quote(texts[col[lang]] if lang else '')}", ""]
+    for src, one, many, forms in PO_PLURAL:
+        out += [f"#: {src}", f"msgid {po_quote(one)}", f"msgid_plural {po_quote(many)}"]
+        if lang:
+            fs = forms[lang][:2] if (lang == "pl" and broken) else forms[lang]
+        else:
+            fs = ["", ""]
+        out += [f"msgstr[{i}] {po_quote(f)}" for i, f in enumerate(fs)] + [""]
+    return "\n".join(out)
+
+
+PO_SCRIPTS = {
+    "scenes/main_menu.gd": """
+        extends Control
+
+        @onready var new_game: Button = %NewGame
+        @onready var continue_button: Button = %Continue
+        @onready var settings: Button = %Settings
+        @onready var quit: Button = %Quit
+
+
+        func _ready() -> void:
+            new_game.text = tr("New Game")
+            continue_button.text = tr("Continue")
+            settings.text = tr("Settings")
+            quit.text = tr("Quit")
+            continue_button.disabled = not SaveGame.has_save()
+            new_game.pressed.connect(func(): get_tree().change_scene_to_file("res://world/village.tscn"))
+            continue_button.pressed.connect(SaveGame.load_and_continue)
+            settings.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/settings.tscn"))
+            quit.pressed.connect(get_tree().quit)
+        """,
+    "scenes/pause_menu.gd": """
+        extends CanvasLayer
+
+        @onready var resume: Button = %Resume
+        @onready var save: Button = %Save
+        @onready var quit: Button = %Quit
+        @onready var toast: Label = %Toast
+
+
+        func _ready() -> void:
+            visible = false
+            resume.text = tr("Resume")
+            resume.pressed.connect(toggle)
+            save.pressed.connect(_on_save)
+            quit.pressed.connect(_on_quit)
+
+
+        func _unhandled_input(event: InputEvent) -> void:
+            if event.is_action_pressed("pause"):
+                toggle()
+
+
+        func toggle() -> void:
+            visible = not visible
+            get_tree().paused = visible
+
+
+        func _on_save() -> void:
+            SaveGame.save()
+            toast.text = tr("Game saved.")
+
+
+        func _on_quit() -> void:
+            var dialog := ConfirmationDialog.new()
+            dialog.dialog_text = tr("Are you sure?")
+            dialog.confirmed.connect(func(): get_tree().change_scene_to_file("res://scenes/main_menu.tscn"))
+            add_child(dialog)
+            dialog.popup_centered()
+        """,
+    "scenes/settings.gd": """
+        extends Control
+
+        const LOCALES := ["en", "de", "fr", "pl", "ru", "ja"]
+
+        @onready var volume_label: Label = %VolumeLabel
+        @onready var volume: HSlider = %Volume
+        @onready var language_label: Label = %LanguageLabel
+        @onready var language: OptionButton = %LanguageOption
+        @onready var fullscreen: CheckButton = %Fullscreen
+        @onready var back: Button = %Back
+
+
+        func _ready() -> void:
+            _relabel()
+            for code in LOCALES:
+                language.add_item(TranslationServer.get_locale_name(code))
+            language.selected = maxi(LOCALES.find(TranslationServer.get_locale().left(2)), 0)
+            language.item_selected.connect(_on_language)
+            volume.value = db_to_linear(AudioServer.get_bus_volume_db(0))
+            volume.value_changed.connect(func(v): AudioServer.set_bus_volume_db(0, linear_to_db(v)))
+            fullscreen.button_pressed = DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+            fullscreen.toggled.connect(_on_fullscreen)
+            back.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/main_menu.tscn"))
+
+
+        func _relabel() -> void:
+            volume_label.text = tr("Master volume")
+            language_label.text = tr("Language")
+            fullscreen.text = tr("Fullscreen")
+            back.text = tr("Back")
+
+
+        func _on_language(index: int) -> void:
+            TranslationServer.set_locale(LOCALES[index])
+            _relabel()
+
+
+        func _on_fullscreen(on: bool) -> void:
+            DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if on else DisplayServer.WINDOW_MODE_WINDOWED)
+        """,
+    "ui/hud.gd": """
+        extends CanvasLayer
+
+        @onready var health_label: Label = %HealthLabel
+        @onready var health_bar: ProgressBar = %HealthBar
+        @onready var coins: Label = %Coins
+        @onready var lives: Label = %Lives
+        @onready var level: Label = %Level
+        @onready var prompt: Label = %Prompt
+
+
+        func _ready() -> void:
+            health_label.text = tr("Health")
+            prompt.visible = false
+            Game.coins_changed.connect(_on_coins)
+            Game.lives_changed.connect(_on_lives)
+            Game.level_changed.connect(_on_level)
+            Game.health_changed.connect(func(current, max_health): health_bar.value = 100.0 * current / max_health)
+
+
+        func _on_coins(count: int) -> void:
+            coins.text = tr_n("%d coin", "%d coins", count) % count
+
+
+        func _on_lives(count: int) -> void:
+            lives.text = tr_n("%d life left", "%d lives left", count) % count
+
+
+        func _on_level(n: int) -> void:
+            level.text = tr("Level %d") % n
+
+
+        func show_prompt(action: String) -> void:
+            var key := InputMap.action_get_events(action)[0].as_text()
+            prompt.text = tr("Press %s to interact") % key
+            prompt.visible = true
+
+
+        func hide_prompt() -> void:
+            prompt.visible = false
+        """,
+    "ui/inventory.gd": """
+        extends PanelContainer
+
+        @onready var title: Label = %Title
+        @onready var list: ItemList = %Items
+        @onready var equip: Button = %Equip
+        @onready var drop: Button = %Drop
+        @onready var ammo: Label = %Ammo
+        @onready var potions: Label = %Potions
+
+
+        func _ready() -> void:
+            title.text = tr("Inventory")
+            equip.text = tr("Equip")
+            drop.text = tr("Drop")
+            equip.pressed.connect(_on_equip)
+            drop.pressed.connect(_on_drop)
+            Game.inventory_changed.connect(refresh)
+            refresh()
+
+
+        func refresh() -> void:
+            list.clear()
+            for item in Game.inventory:
+                list.add_item(tr(item.display_name), item.icon)
+            ammo.text = tr_n("%d arrow", "%d arrows", Game.arrows) % Game.arrows
+            potions.text = tr_n("%d potion", "%d potions", Game.potions) % Game.potions
+
+
+        func _on_equip() -> void:
+            for i in list.get_selected_items():
+                Game.equip(Game.inventory[i])
+
+
+        func _on_drop() -> void:
+            for i in list.get_selected_items():
+                Game.drop(Game.inventory[i])
+        """,
+    "ui/shop.gd": """
+        extends PanelContainer
+
+        @export var stock: Array[Resource] = []
+
+        @onready var title: Label = %Title
+        @onready var buy: Button = %Buy
+        @onready var sell: Button = %Sell
+        @onready var message: Label = %Message
+        @onready var list: ItemList = %Stock
+
+
+        func _ready() -> void:
+            title.text = tr("Shop")
+            buy.text = tr("Buy")
+            sell.text = tr("Sell")
+            for item in stock:
+                list.add_item("%s  %d" % [tr(item.display_name), item.price], item.icon)
+            buy.pressed.connect(_on_buy)
+            sell.pressed.connect(_on_sell)
+
+
+        func _on_buy() -> void:
+            for i in list.get_selected_items():
+                var item = stock[i]
+                if Game.gold < item.price:
+                    message.text = tr("Not enough gold.")
+                    return
+                Game.gold -= item.price
+                Game.add_item(item)
+
+
+        func _on_sell() -> void:
+            for i in list.get_selected_items():
+                Game.sell(stock[i])
+        """,
+    "ui/quest_log.gd": """
+        extends PanelContainer
+
+        @onready var title: Label = %Title
+        @onready var entries: VBoxContainer = %Entries
+        @onready var stats: Label = %Stats
+        @onready var banner: Label = %Banner
+
+
+        func _ready() -> void:
+            title.text = tr("Quest log")
+            banner.visible = false
+            Game.quest_completed.connect(_on_quest_completed)
+
+
+        func refresh() -> void:
+            for child in entries.get_children():
+                child.queue_free()
+            for quest in Game.active_quests:
+                var label := Label.new()
+                label.text = tr(quest.title)
+                entries.add_child(label)
+            var minutes := int(Game.play_time / 60.0)
+            stats.text = "%s\\n%s" % [
+                tr_n("%d chest opened", "%d chests opened", Game.chests_opened) % Game.chests_opened,
+                tr_n("%d minute played", "%d minutes played", minutes) % minutes,
+            ]
+
+
+        func _on_quest_completed(_quest) -> void:
+            banner.text = tr("Quest complete!")
+            banner.visible = true
+            await get_tree().create_timer(2.5).timeout
+            banner.visible = false
+            refresh()
+        """,
+    "world/lantern.gd": """
+        extends Area3D
+
+        @export var item: Resource
+
+
+        func _ready() -> void:
+            body_entered.connect(_on_body_entered)
+
+
+        func _on_body_entered(body: Node3D) -> void:
+            if body.is_in_group("player"):
+                Game.add_item(item)
+                Game.toast(tr("You found the lantern!"))
+                queue_free()
+        """,
+    "world/bridge.gd": """
+        extends StaticBody3D
+
+        @export var repaired := false
+
+        @onready var blocker: CollisionShape3D = $Blocker
+        @onready var sign_area: Area3D = $SignArea
+
+
+        func _ready() -> void:
+            blocker.disabled = repaired
+            sign_area.body_entered.connect(_on_sign)
+
+
+        func _on_sign(body: Node3D) -> void:
+            if body.is_in_group("player") and not repaired:
+                Game.toast(tr("The bridge is out."))
+        """,
+    "world/timed_door.gd": """
+        extends Node3D
+
+        @export var open_seconds := 12
+
+        @onready var countdown: Label3D = $Countdown
+        @onready var door: AnimationPlayer = $AnimationPlayer
+        @onready var timer: Timer = $Timer
+
+        var left := 0
+
+
+        func open() -> void:
+            left = open_seconds
+            door.play("open")
+            timer.start(1.0)
+            timer.timeout.connect(_tick)
+            _show()
+
+
+        func _tick() -> void:
+            left -= 1
+            if left <= 0:
+                timer.stop()
+                door.play("close")
+                countdown.text = ""
+                return
+            _show()
+
+
+        func _show() -> void:
+            countdown.text = tr_n("%d second left", "%d seconds left", left) % left
+        """,
+    "autoload/game.gd": """
+        extends Node
+
+        signal coins_changed(count: int)
+        signal lives_changed(count: int)
+        signal level_changed(n: int)
+        signal health_changed(current: int, max_health: int)
+        signal inventory_changed
+        signal quest_completed(quest)
+
+        var gold := 0:
+            set(value):
+                gold = value
+                coins_changed.emit(gold)
+        var lives := 3:
+            set(value):
+                lives = value
+                lives_changed.emit(lives)
+        var arrows := 0
+        var potions := 0
+        var chests_opened := 0
+        var play_time := 0.0
+        var inventory: Array = []
+        var active_quests: Array = []
+
+
+        func _process(delta: float) -> void:
+            if not get_tree().paused:
+                play_time += delta
+
+
+        func add_item(item) -> void:
+            inventory.append(item)
+            inventory_changed.emit()
+
+
+        func drop(item) -> void:
+            inventory.erase(item)
+            inventory_changed.emit()
+
+
+        func equip(item) -> void:
+            pass
+
+
+        func sell(item) -> void:
+            if item in inventory:
+                inventory.erase(item)
+                gold += item.price / 2
+                inventory_changed.emit()
+
+
+        func toast(text: String) -> void:
+            print(text)
+        """,
+    "autoload/save_game.gd": """
+        extends Node
+
+        const PATH := "user://save.cfg"
+
+
+        func has_save() -> bool:
+            return FileAccess.file_exists(PATH)
+
+
+        func save() -> void:
+            var cfg := ConfigFile.new()
+            cfg.set_value("player", "gold", Game.gold)
+            cfg.set_value("player", "lives", Game.lives)
+            cfg.set_value("player", "play_time", Game.play_time)
+            cfg.save(PATH)
+
+
+        func load_and_continue() -> void:
+            var cfg := ConfigFile.new()
+            if cfg.load(PATH) != OK:
+                return
+            Game.gold = cfg.get_value("player", "gold", 0)
+            Game.lives = cfg.get_value("player", "lives", 3)
+            Game.play_time = cfg.get_value("player", "play_time", 0.0)
+            get_tree().change_scene_to_file("res://world/village.tscn")
+        """,
+}
+
+
+def loc_po_project(broken: bool) -> Tree:
+    t = Tree()
+    translations = ", ".join(f'"res://locale/{lang}.po"' for lang in PO_LANGS)
+    t.add("project.godot", f"""
+        ; Engine configuration file.
+
+        config_version=5
+
+        [application]
+
+        config/name="Lanternlight"
+        run/main_scene="res://scenes/main_menu.tscn"
+        config/features=PackedStringArray("4.4")
+
+        [autoload]
+
+        Game="*res://autoload/game.gd"
+        SaveGame="*res://autoload/save_game.gd"
+
+        [input]
+
+        pause={{"deadzone": 0.5, "events": []}}
+
+        [internationalization]
+
+        locale/translations=PackedStringArray({translations})
+        locale/fallback="en"
+        """)
+    for rel, code in PO_SCRIPTS.items():
+        t.add(rel, code, indent_tabs=True)
+    t.add("locale/messages.pot", po_file(None, broken))
+    for lang in PO_LANGS:
+        t.add(f"locale/{lang}.po", po_file(lang, broken))
+    t.add(".gitignore", ".godot/\n/builds/\n")
+    return t
+
+
+def make_loc_po() -> None:
+    task = TASKS / "loc-polish-counters"
+    loc_po_project(broken=True).write(task / "project")
+    sol = Tree()
+    sol.add("locale/pl.po", po_file("pl", broken=False))
+    sol.write(task / "solution")
+
+
 # ================================================================ Steam: a _DoNotShip folder and stray logs, deep down
 
 STEAM_APP, STEAM_WIN, STEAM_LINUX = "2208310", "2208311", "2208312"
 
 
-def steam_build(t: Tree, platform: str) -> None:
+def steam_build(t: Tree, platform: str, game: str = "Ashfall", strays: bool = True, app: str = STEAM_APP) -> None:
     b = f"build/{platform}"
-    data = f"{b}/Ashfall_Data"
+    data = f"{b}/{game}_Data"
 
     def stub(rel: str, what: str) -> None:
         t.add(rel, f"placeholder: {what}\n")
 
     if platform == "windows":
-        t.add(f"{b}/Ashfall.exe", b"MZ\x90\x00placeholder: game executable\n")
+        t.add(f"{b}/{game}.exe", b"MZ\x90\x00placeholder: game executable\n")
         t.add(f"{b}/UnityCrashHandler64.exe", b"MZ\x90\x00placeholder: crash handler\n")
         stub(f"{b}/UnityPlayer.dll", "Unity runtime")
         stub(f"{b}/UnityPlayer.pdb", "Unity runtime symbols")
@@ -3240,13 +5205,13 @@ def steam_build(t: Tree, platform: str) -> None:
         plugins = ("steam_api64.dll", "lib_burst_generated.dll")
         bundles = "StandaloneWindows64"
     else:
-        t.add(f"{b}/Ashfall.x86_64", b"\x7fELFplaceholder: game executable\n")
+        t.add(f"{b}/{game}.x86_64", b"\x7fELFplaceholder: game executable\n")
         stub(f"{b}/UnityPlayer.so", "Unity runtime")
         for f in ("x86_64/libmonobdwgc-2.0.so", "x86_64/libMonoPosixHelper.so", "etc/mono/config"):
             stub(f"{data}/MonoBleedingEdge/{f}", "Mono runtime")
         plugins = ("libsteam_api.so", "lib_burst_generated.so", "lib_burst_generated.so.debug")
         bundles = "StandaloneLinux64"
-    t.add(f"{b}/steam_appid.txt", f"{STEAM_APP}\n")
+    t.add(f"{b}/steam_appid.txt", f"{app}\n")
     for f in ["app.info", "boot.config", "globalgamemanagers", "globalgamemanagers.assets", "resources.assets",
               "RuntimeInitializeOnLoads.json", "ScriptingAssemblies.json"] + [f"level{i}" for i in range(6)] \
             + [f"sharedassets{i}.assets" for i in range(6)]:
@@ -3270,20 +5235,22 @@ def steam_build(t: Tree, platform: str) -> None:
                                             '  log("Loaded " .. name)\nend\n')
     t.add(f"{sa}/Mods/README.txt", "Drop mod folders here. See ExampleMod for the layout.\n")
     # the stray files
+    if not strays:
+        return
     if platform == "windows":
         t.add(f"{sa}/Mods/ExampleMod/build.log", "[mod-packer] packed ExampleMod (2 files)\n")
-        burst = f"{b}/Ashfall_BurstDebugInformation_DoNotShip/Data/Plugins/x86_64"
+        burst = f"{b}/{game}_BurstDebugInformation_DoNotShip/Data/Plugins/x86_64"
         stub(f"{burst}/lib_burst_generated.txt", "Burst debug information")
         stub(f"{burst}/lib_burst_generated.pdb", "Burst debug symbols")
     else:
         t.add(f"{sa}/aa/{bundles}/buildlayout.log", "Addressables build layout\nGroup: Default Local Group (4 bundles)\n")
 
 
-def steam_depot(depot: str, platform: str, exclusions: list[str]) -> str:
+def steam_depot(depot: str, platform: str, exclusions: list[str], root: str | None = None) -> str:
     lines = [f'\t"FileExclusion" "{e}"' for e in exclusions]
     return ("\"DepotBuildConfig\"\n{\n"
             f"\t\"DepotID\" \"{depot}\"\n"
-            f"\t\"ContentRoot\" \"..\\..\\build\\{platform}\\\"\n"
+            f"\t\"ContentRoot\" \"..\\..\\build\\{root or platform}\\\"\n"
             "\t\"FileMapping\"\n\t{\n\t\t\"LocalPath\" \"*\"\n\t\t\"DepotPath\" \".\"\n\t\t\"Recursive\" \"1\"\n\t}\n"
             + "\n".join(lines) + "\n}\n")
 
@@ -3336,14 +5303,83 @@ def make_steam() -> None:
     sol.write(task / "solution")
 
 
+# ================================================================ Steam: a depot script copied from the other platform
+
+TIDE_APP, TIDE_WIN, TIDE_LINUX = "3105520", "3105521", "3105522"
+TIDE_EXCLUDE = {"windows": ["*.pdb", "steam_appid.txt"], "linux": ["*.debug", "steam_appid.txt"]}
+
+
+def steam_platforms_project(broken: bool) -> Tree:
+    t = Tree()
+    steam_build(t, "windows", game="Tidebound", strays=False, app=TIDE_APP)
+    steam_build(t, "linux", game="Tidebound", strays=False, app=TIDE_APP)
+    t.add(f"steam/scripts/app_build_{TIDE_APP}.vdf", (
+        "\"AppBuild\"\n{\n"
+        f"\t\"AppID\" \"{TIDE_APP}\"\n"
+        "\t\"Desc\" \"1.0.0 release candidate\"\n"
+        "\t\"ContentRoot\" \"..\\..\\build\\\"\n"
+        "\t\"BuildOutput\" \"..\\output\\\"\n"
+        "\t\"SetLive\" \"rc\"\n"
+        "\t\"Depots\"\n\t{\n"
+        f"\t\t\"{TIDE_WIN}\" \"depot_build_{TIDE_WIN}.vdf\"\n"
+        f"\t\t\"{TIDE_LINUX}\" \"depot_build_{TIDE_LINUX}.vdf\"\n"
+        "\t}\n}\n"))
+    t.add(f"steam/scripts/depot_build_{TIDE_WIN}.vdf", steam_depot(TIDE_WIN, "windows", TIDE_EXCLUDE["windows"]))
+    # the bug: the Linux depot script was copied from the Windows one, ContentRoot and exclusions included
+    t.add(f"steam/scripts/depot_build_{TIDE_LINUX}.vdf",
+          steam_depot(TIDE_LINUX, "windows", TIDE_EXCLUDE["windows"]) if broken
+          else steam_depot(TIDE_LINUX, "linux", TIDE_EXCLUDE["linux"]))
+    t.add("steam/upload.sh", f"""
+        #!/usr/bin/env bash
+        # Uploads build/ to the "rc" branch for the release candidate. QA checks it on Windows and the Steam Deck,
+        # then we set it live on default in Steamworks.
+        set -euo pipefail
+        cd "$(dirname "$0")"
+        steamcmd +login "$STEAM_BUILD_USER" +run_app_build "$PWD/scripts/app_build_{TIDE_APP}.vdf" +quit
+        """)
+    t.add("steam/README.md", f"""
+        # Steam uploads
+
+        App {TIDE_APP} (Tidebound). Depots, as set up in Steamworks > SteamPipe > Depots:
+
+        | Depot | Contents | Operating system |
+        | --- | --- | --- |
+        | {TIDE_WIN} | Windows 64-bit build | Windows |
+        | {TIDE_LINUX} | Linux 64-bit build | Linux + SteamOS |
+
+        CI writes each platform's build to `build/<platform>/` and archives the folder as it is. `upload.sh`
+        runs the app build script; steamcmd writes logs and manifests to `steam/output/`.
+        """)
+    t.add("CHANGELOG.txt", """
+        Tidebound 1.0.0
+        - New: Linux and Steam Deck support
+        - New: Japanese text
+        - Fixed: tide clock drifting after a save is loaded
+        - Fixed: controller prompts showing keyboard keys on the Steam Deck
+        """)
+    return t
+
+
+def make_steam_platforms() -> None:
+    task = TASKS / "steam-linux-depot"
+    steam_platforms_project(broken=True).write(task / "project")
+    sol = Tree()
+    sol.add(f"steam/scripts/depot_build_{TIDE_LINUX}.vdf", steam_depot(TIDE_LINUX, "linux", TIDE_EXCLUDE["linux"]))
+    sol.write(task / "solution")
+
+
 # ================================================================ main
 
 MAKERS = {
     "godot-export-check": make_godot,
     "unity-references-broke": make_unity,
+    "unity-release-exceptions": make_unity_csharp,
     "roblox-publish-review": make_roblox,
+    "unreal-gc-crash": make_unreal,
     "loc-playtest-strings": make_loc,
+    "loc-polish-counters": make_loc_po,
     "steam-patch-upload": make_steam,
+    "steam-linux-depot": make_steam_platforms,
 }
 
 

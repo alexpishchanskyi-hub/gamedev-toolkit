@@ -1,0 +1,145 @@
+# Lanternlight UI strings. Japanese translation.
+msgid ""
+msgstr ""
+"Project-Id-Version: Lanternlight 1.0\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: ja\n"
+"Language-Team: Japanese\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#: scenes/main_menu.gd
+msgid "New Game"
+msgstr "ニューゲーム"
+
+#: scenes/main_menu.gd
+msgid "Continue"
+msgstr "つづきから"
+
+#: scenes/main_menu.gd
+msgid "Settings"
+msgstr "設定"
+
+#: scenes/main_menu.gd
+msgid "Quit"
+msgstr "終了"
+
+#: scenes/pause_menu.gd
+msgid "Resume"
+msgstr "再開"
+
+#: scenes/pause_menu.gd
+msgid "Are you sure?"
+msgstr "よろしいですか？"
+
+#: scenes/pause_menu.gd
+msgid "Game saved."
+msgstr "セーブしました。"
+
+#: scenes/settings.gd
+msgid "Master volume"
+msgstr "マスター音量"
+
+#: scenes/settings.gd
+msgid "Language"
+msgstr "言語"
+
+#: scenes/settings.gd
+msgid "Fullscreen"
+msgstr "フルスクリーン"
+
+#: scenes/settings.gd
+msgid "Back"
+msgstr "戻る"
+
+#: ui/inventory.gd
+msgid "Inventory"
+msgstr "持ち物"
+
+#: ui/inventory.gd
+msgid "Equip"
+msgstr "装備する"
+
+#: ui/inventory.gd
+msgid "Drop"
+msgstr "捨てる"
+
+#: ui/shop.gd
+msgid "Shop"
+msgstr "ショップ"
+
+#: ui/shop.gd
+msgid "Buy"
+msgstr "買う"
+
+#: ui/shop.gd
+msgid "Sell"
+msgstr "売る"
+
+#: ui/shop.gd
+msgid "Not enough gold."
+msgstr "ゴールドが足りません。"
+
+#: ui/hud.gd
+msgid "Health"
+msgstr "体力"
+
+#: ui/hud.gd
+msgid "Level %d"
+msgstr "レベル %d"
+
+#: ui/hud.gd
+msgid "Press %s to interact"
+msgstr "%s で調べる"
+
+#: ui/quest_log.gd
+msgid "Quest log"
+msgstr "クエストログ"
+
+#: ui/quest_log.gd
+msgid "Quest complete!"
+msgstr "クエスト達成！"
+
+#: world/lantern.gd
+msgid "You found the lantern!"
+msgstr "ランタンを手に入れた！"
+
+#: world/bridge.gd
+msgid "The bridge is out."
+msgstr "橋が落ちている。"
+
+#: ui/hud.gd
+msgid "%d coin"
+msgid_plural "%d coins"
+msgstr[0] "%d ゴールド"
+
+#: ui/hud.gd
+msgid "%d life left"
+msgid_plural "%d lives left"
+msgstr[0] "残りライフ %d"
+
+#: ui/inventory.gd
+msgid "%d arrow"
+msgid_plural "%d arrows"
+msgstr[0] "矢 %d 本"
+
+#: ui/inventory.gd
+msgid "%d potion"
+msgid_plural "%d potions"
+msgstr[0] "ポーション %d 個"
+
+#: world/timed_door.gd
+msgid "%d second left"
+msgid_plural "%d seconds left"
+msgstr[0] "残り %d 秒"
+
+#: ui/quest_log.gd
+msgid "%d chest opened"
+msgid_plural "%d chests opened"
+msgstr[0] "宝箱を %d 個開けた"
+
+#: ui/quest_log.gd
+msgid "%d minute played"
+msgid_plural "%d minutes played"
+msgstr[0] "プレイ時間 %d 分"

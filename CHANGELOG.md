@@ -21,6 +21,23 @@ All notable changes to this project are documented here. Versions follow
   overflowing buttons and labels. Placeholders and rich-text tags are not counted, CJK and
   other full-width characters count as 2 columns, sources under 12 columns are skipped, and
   plural forms are compared with the longer of `msgid` / `msgid_plural`.
+- **core** 0.3.0: `loc_check.py` reports `plural-forms-language` when a .po file's
+  `nplurals` is wrong for its language, such as a Polish file with the German header. The
+  message gives the standard gettext header for that language. CLDR's 3-form headers for
+  French, Spanish, Italian, Portuguese and Catalan are accepted.
+- **core** 0.3.0: `steam_check.py` reports `depots-share-files` when two depots of one app
+  upload the same files. It's an error when they include the game's own executable, which
+  usually means a depot script was copied from another platform and still ships that platform's
+  build; shared libraries or redistributable installers are a warning.
+- 4 find-the-problem eval tasks built around rules that aren't common knowledge:
+  `unreal-gc-crash` (a `UObject` the weapon creates, kept in a raw pointer, so the garbage
+  collector frees it about a minute in), `unity-release-exceptions` (legacy `Input` in an
+  Input-System-only project, `?.` on a destroyed object), `loc-polish-counters` (a Polish .po
+  with the German plural rule) and `steam-linux-depot` (a Linux depot copied from the Windows
+  one). 21 tasks in all.
+- Evals: a `csharp` checker and an `any_of` check type for tasks with more than one correct
+  fix. Runs that never reach the model (CLI not signed in, API error) are marked void, the
+  summary warns about them and `run` exits with an error instead of scoring them as failures.
 
 ## [0.4.0] - 2026-11-29
 
