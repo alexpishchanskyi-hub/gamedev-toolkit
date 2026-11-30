@@ -59,8 +59,8 @@ PO_STRING = re.compile(r'^"((?:[^"\\]|\\.)*)"$')
 MARKUP = re.compile(r"\{[^}]*\}|%\S|<[^>]*>|\[[^\]]*\]")  # placeholders and tags, dropped before measuring text
 MAX_RATIO = 1.5        # length-ratio: translation display width / source display width
 MIN_RATIO_WIDTH = 12   # length-ratio: shorter sources are skipped ("OK" -> "Aceptar" fits fine)
-# gettext Plural-Forms per language (the GNU gettext manual and CLDR agree on these). Languages where sources
-# disagree (Czech decimals, Irish, Welsh, Latvian) are left out rather than guessed.
+# gettext Plural-Forms per language, from the GNU gettext manual. Languages where sources disagree on whole numbers
+# (Irish, Welsh, Latvian) are left out rather than guessed.
 _SLAVIC_3 = "(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2)"
 PLURAL_FORMS = {
     **{k: (1, "0") for k in ("ja", "zh", "ko", "vi", "th", "id", "ms")},
@@ -77,6 +77,9 @@ PLURAL_FORMS = {
     "sl": (4, "(n%100==1 ? 0 : n%100==2 ? 1 : n%100==3 || n%100==4 ? 2 : 3)"),
     "ar": (6, "(n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 ? 4 : 5)"),
 }
+# CLDR adds a "many" form for 1 000 000, 2 000 000 ... in these languages, and tools that follow CLDR write
+# nplurals=3 headers for them. That is just as correct, so it isn't flagged.
+PLURAL_FORMS_CLDR = {k: 3 for k in ("fr", "es", "it", "pt", "ca")}
 CALL_START = re.compile(r"(?<![\w$])(tr_n|atr_n|TrN|tr|atr|Tr|TranslationServer\.(?:translate_plural|translate|"
                         r"TranslatePlural|Translate))\s*\(")
 
@@ -560,7 +563,7 @@ def check_plural_header(t: Table, findings: list[Finding]) -> None:
     """A Plural-Forms header copied from another language: the engine picks the wrong form for some numbers."""
     loc = t.locales[0] if t.locales else None
     want = PLURAL_FORMS.get(lang(loc))
-    if t.nplurals is None or want is None or t.nplurals == want[0]:
+    if t.nplurals is None or want is None or t.nplurals in (want[0], PLURAL_FORMS_CLDR.get(lang(loc))):
         return
     findings.append(Finding("warning", "plural-forms-language", t.file,
                             f"Plural-Forms says nplurals={t.nplurals}, but {lang(loc)} has {want[0]} plural form"

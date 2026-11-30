@@ -438,9 +438,16 @@ class LocCheckTest(unittest.TestCase):
             (root / "ja.po").write_text(po("ja", "nplurals=2; plural=(n != 1);"), encoding="utf-8")   # should be 1
             (root / "pt_BR.po").write_text(po("pt_BR", "nplurals=2; plural=(n > 1);"), encoding="utf-8")
             (root / "ga.po").write_text(po("ga", "nplurals=3; plural=n==1 ? 0 : n==2 ? 1 : 2;"), encoding="utf-8")  # not in the table
+            # CLDR's extra "many" form (1 000 000) is fine for French, Spanish ...; German has no such form
+            (root / "fr.po").write_text(po("fr", "nplurals=3; plural=(n == 0 || n == 1) ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;"),
+                                        encoding="utf-8")
+            (root / "es.po").write_text(po("es", "nplurals=3; plural=n == 1 ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;"),
+                                        encoding="utf-8")
+            (root / "de.po").write_text(po("de", "nplurals=3; plural=n == 1 ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;"),
+                                        encoding="utf-8")
             rep = loc_check.check([root])
             hits = {(f["file"], f["line"]): f for f in rep["findings"] if f["code"] == "plural-forms-language"}
-            self.assertEqual(set(hits), {("pl.po", 1), ("ja.po", 1)})
+            self.assertEqual(set(hits), {("pl.po", 1), ("ja.po", 1), ("de.po", 1)})
             self.assertEqual(hits[("pl.po", 1)]["severity"], "warning")
             self.assertIn("nplurals=3; plural=(n==1 ? 0 : n%10>=2", hits[("pl.po", 1)]["message"])
             # the count matches the header, so plural-count stays quiet: only the language rule catches it

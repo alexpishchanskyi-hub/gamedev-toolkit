@@ -23,7 +23,8 @@ All notable changes to this project are documented here. Versions follow
   plural forms are compared with the longer of `msgid` / `msgid_plural`.
 - **core** 0.3.0: `loc_check.py` reports `plural-forms-language` when a .po file's
   `nplurals` is wrong for its language, such as a Polish file with the German header. The
-  message gives the standard gettext header for that language.
+  message gives the standard gettext header for that language. CLDR's 3-form headers for
+  French, Spanish, Italian, Portuguese and Catalan are accepted.
 - **core** 0.3.0: `steam_check.py` reports `depots-share-files` when two depots of one app
   upload the same files. It's an error when they include an executable, which usually means
   a depot script was copied from another platform and still ships that platform's build.
