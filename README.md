@@ -260,6 +260,9 @@ Every skill is checked in CI on **Linux, Windows and macOS**:
 | Sonnet | 51 / 51 | 51 / 51 | 6/6 → 6/6 |
 | Haiku | 46 / 51 | **48 / 51** | 1/6 → **5/6** |
 
+A Haiku rerun with 10 runs per task on the two Steam tasks confirmed it: **4/20 → 20/20**
+(Fisher's exact test, p < 0.001).
+
 CI verifies every task's scoring (the broken project fails, a known-good fix passes, plausible
 wrong fixes fail) without spending tokens.
 
