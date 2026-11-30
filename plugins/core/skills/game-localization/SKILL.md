@@ -16,13 +16,17 @@ Most of them can be caught mechanically: a translator renamed `{name}` to `{nom}
 
 ## Run the checker
 
+`${CLAUDE_SKILL_DIR}` is this skill's folder, where its scripts are. Run the commands from the
+project folder as shown, without searching for the script. If the variable was not filled
+in, use the base directory shown when the skill loaded.
+
 ```bash
-python scripts/loc_check.py locale/                          # every .csv/.tsv/.po/.pot below
-python scripts/loc_check.py locale/ui.csv locale/fr.po       # specific files
-python scripts/loc_check.py . --code .                       # Godot: also check tr() keys in scripts
-python scripts/loc_check.py locale/ --strict                 # release gate: missing/fuzzy = error
-python scripts/loc_check.py locale/ --max-ratio 1.3          # tighter length-ratio limit (default 1.5, 0 = off)
-python scripts/loc_check.py locale/ --json
+python "${CLAUDE_SKILL_DIR}/scripts/loc_check.py" locale/                          # every .csv/.tsv/.po/.pot below
+python "${CLAUDE_SKILL_DIR}/scripts/loc_check.py" locale/ui.csv locale/fr.po       # specific files
+python "${CLAUDE_SKILL_DIR}/scripts/loc_check.py" . --code .                       # Godot: also check tr() keys in scripts
+python "${CLAUDE_SKILL_DIR}/scripts/loc_check.py" locale/ --strict                 # release gate: missing/fuzzy = error
+python "${CLAUDE_SKILL_DIR}/scripts/loc_check.py" locale/ --max-ratio 1.3          # tighter length-ratio limit (default 1.5, 0 = off)
+python "${CLAUDE_SKILL_DIR}/scripts/loc_check.py" locale/ --json
 ```
 
 Exit code `0` = no errors, `1` = errors, `2` = no translation files found. Folder scans skip

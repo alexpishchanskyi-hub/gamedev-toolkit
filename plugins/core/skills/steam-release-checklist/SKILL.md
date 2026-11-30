@@ -17,11 +17,15 @@ below covers the rest.
 
 ## Run the checker
 
+`${CLAUDE_SKILL_DIR}` is this skill's folder, where its scripts are. Run the commands from the
+project folder as shown, without searching for the script. If the variable was not filled
+in, use the base directory shown when the skill loaded.
+
 ```bash
-python scripts/steam_check.py steam/scripts                           # every app_build*.vdf in the folder
-python scripts/steam_check.py steam/scripts/app_build_1234560.vdf --assets marketing/steam
-python scripts/steam_check.py --build Builds/Windows                  # a build folder, no scripts yet
-python scripts/steam_check.py steam/scripts --json
+python "${CLAUDE_SKILL_DIR}/scripts/steam_check.py" steam/scripts                           # every app_build*.vdf in the folder
+python "${CLAUDE_SKILL_DIR}/scripts/steam_check.py" steam/scripts/app_build_1234560.vdf --assets marketing/steam
+python "${CLAUDE_SKILL_DIR}/scripts/steam_check.py" --build Builds/Windows                  # a build folder, no scripts yet
+python "${CLAUDE_SKILL_DIR}/scripts/steam_check.py" steam/scripts --json
 ```
 
 Exit code `0` = no errors, `1` = errors, `2` = nothing to check. It reads the scripts and

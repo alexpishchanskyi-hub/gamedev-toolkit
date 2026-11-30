@@ -17,6 +17,27 @@ ROOT = Path(__file__).resolve().parent.parent
 NAME_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 LINK_RE = re.compile(r"\]\(([^)#\s]+)\)")
 PATH_RE = re.compile(r"`((?:scripts|assets|references)/[^`\s]+)`")
+# A script path in a command that starts at scripts/ (not ${CLAUDE_SKILL_DIR}/scripts/ or
+# some/other/scripts/). Agents run commands from the project folder, where it doesn't exist.
+BARE_SCRIPT_RE = re.compile(r"(?<![\w./$}-])scripts/[\w-]+\.\w+")
+INLINE_CODE_RE = re.compile(r"`([^`\n]+)`")
+
+
+def bare_script_paths(body: str) -> list[str]:
+    """Script paths in commands (fenced blocks, inline code with arguments) that lack a base dir."""
+    found: list[str] = []
+    fenced = False
+    for line in body.splitlines():
+        if line.lstrip().startswith("```"):
+            fenced = not fenced
+            continue
+        if fenced:
+            found += BARE_SCRIPT_RE.findall(line)
+        else:
+            for span in INLINE_CODE_RE.findall(line):
+                if " " in span.strip():  # a command, not a bare file reference
+                    found += BARE_SCRIPT_RE.findall(span)
+    return found
 
 
 def parse_frontmatter(text: str) -> tuple[dict, str, list[str]]:
@@ -86,6 +107,9 @@ def validate_skill(skill_md: Path) -> list[str]:
             continue
         if not (d / target).exists():
             errs.append(f"referenced file does not exist: {target}")
+    for path in dict.fromkeys(bare_script_paths(body)):
+        errs.append(f"command runs {path} relative to the project folder; "
+                    f'write "${{CLAUDE_SKILL_DIR}}/{path}"')
     return errs
 
 

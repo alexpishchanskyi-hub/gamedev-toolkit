@@ -16,9 +16,13 @@ wrong texture" bug is a `.meta` problem.
 
 ## Run the checker
 
+`${CLAUDE_SKILL_DIR}` is this skill's folder, where its scripts are. Run the commands from the
+project folder as shown, without searching for the script. If the variable was not filled
+in, use the base directory shown when the skill loaded.
+
 ```bash
-python scripts/unity_meta_check.py path/to/UnityProject
-python scripts/unity_meta_check.py . --json
+python "${CLAUDE_SKILL_DIR}/scripts/unity_meta_check.py" path/to/UnityProject
+python "${CLAUDE_SKILL_DIR}/scripts/unity_meta_check.py" . --json
 ```
 
 Exit code `0` = clean, `1` = errors, `2` = not a Unity project (needs `Assets/` and

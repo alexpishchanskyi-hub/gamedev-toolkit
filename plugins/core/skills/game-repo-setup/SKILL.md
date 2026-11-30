@@ -16,6 +16,10 @@ on text assets. This skill fixes all three.
 
 ## Steps
 
+`${CLAUDE_SKILL_DIR}` is this skill's folder, where its scripts are. Run the commands from the
+project folder as shown, without searching for the script. If the variable was not filled
+in, use the base directory shown when the skill loaded.
+
 1. **Detect the engine.** Look at the project root:
    - `project.godot` → `godot`
    - `ProjectSettings/ProjectVersion.txt` and `Assets/` → `unity`
@@ -28,7 +32,7 @@ on text assets. This skill fixes all three.
 2. **Preview** the files the script would write:
 
    ```bash
-   python scripts/gen_repo_files.py --engine unity --engine blender --dry-run
+   python "${CLAUDE_SKILL_DIR}/scripts/gen_repo_files.py" --engine unity --engine blender --dry-run
    ```
 
 3. **Write them.** The script never overwrites an existing file unless you pass `--force`.
@@ -36,7 +40,7 @@ on text assets. This skill fixes all three.
    lines that are missing, under a `# --- added by gamedev-toolkit ---` marker.
 
    ```bash
-   python scripts/gen_repo_files.py --engine unity --out . --merge
+   python "${CLAUDE_SKILL_DIR}/scripts/gen_repo_files.py" --engine unity --out . --merge
    ```
 
 4. **Turn on LFS** (once per machine, then per repo):

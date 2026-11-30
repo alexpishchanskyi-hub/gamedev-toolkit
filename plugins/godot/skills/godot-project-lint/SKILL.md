@@ -15,11 +15,15 @@ so it is fast and safe to run anywhere, including CI.
 
 ## Run
 
+`${CLAUDE_SKILL_DIR}` is this skill's folder, where its scripts are. Run the commands from the
+project folder as shown, without searching for the script. If the variable was not filled
+in, use the base directory shown when the skill loaded.
+
 ```bash
-python scripts/godot_lint.py path/to/project            # human-readable
-python scripts/godot_lint.py path/to/project --json     # for parsing
-python scripts/godot_lint.py path/to/project --format github  # GitHub Actions annotations
-python scripts/godot_lint.py . --include-addons         # also check res://addons
+python "${CLAUDE_SKILL_DIR}/scripts/godot_lint.py" path/to/project            # human-readable
+python "${CLAUDE_SKILL_DIR}/scripts/godot_lint.py" path/to/project --json     # for parsing
+python "${CLAUDE_SKILL_DIR}/scripts/godot_lint.py" path/to/project --format github  # GitHub Actions annotations
+python "${CLAUDE_SKILL_DIR}/scripts/godot_lint.py" . --include-addons         # also check res://addons
 ```
 
 Exit code `0` = no errors, `1` = errors, `2` = no `project.godot` found.

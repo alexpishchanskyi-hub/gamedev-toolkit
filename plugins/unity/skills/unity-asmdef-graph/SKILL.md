@@ -18,11 +18,15 @@ come from code landing in the wrong assembly.
 
 ## Run the checker
 
+`${CLAUDE_SKILL_DIR}` is this skill's folder, where its scripts are. Run the commands from the
+project folder as shown, without searching for the script. If the variable was not filled
+in, use the base directory shown when the skill loaded.
+
 ```bash
-python scripts/asmdef_graph.py path/to/UnityProject              # report + assembly table
-python scripts/asmdef_graph.py . --json                         # for parsing
-python scripts/asmdef_graph.py . --graph mermaid > assemblies.mmd
-python scripts/asmdef_graph.py . --graph dot | dot -Tsvg -o assemblies.svg
+python "${CLAUDE_SKILL_DIR}/scripts/asmdef_graph.py" path/to/UnityProject              # report + assembly table
+python "${CLAUDE_SKILL_DIR}/scripts/asmdef_graph.py" . --json                         # for parsing
+python "${CLAUDE_SKILL_DIR}/scripts/asmdef_graph.py" . --graph mermaid > assemblies.mmd
+python "${CLAUDE_SKILL_DIR}/scripts/asmdef_graph.py" . --graph dot | dot -Tsvg -o assemblies.svg
 ```
 
 Exit code `0` = no errors, `1` = errors, `2` = not a Unity project (needs `Assets/` and
