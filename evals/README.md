@@ -60,6 +60,33 @@ Don't edit the generated `project/` or `solution/` folders by hand.
 
 ## Results
 
+**2026-12-01: Haiku rerun on the 2 Steam tasks, 10 runs per task and condition.** Same
+Claude Code version (2.1.332), model, effort and budget as the 2026-11-29 run below, 40 runs.
+This checks the 2026-11-29 Haiku result of 1/6 without the skill and 5/6 with it.
+[Table](published/2026-12-01-haiku-steam.md).
+
+| | Haiku without | Haiku with |
+| --- | --- | --- |
+| `steam-upload-prep` | 0/10 | 10/10 |
+| `steam-patch-upload` | 4/10 | 10/10 |
+| **Both Steam tasks** | **4/20** | **20/20** |
+| Runs that loaded a skill | 0/20 | 20/20 |
+| Runs that ran a checker script | 0/20 | 18/20 |
+| Cost (20 runs) | $0.16 | $0.13 |
+
+- **The result holds, and it's stronger than before.** Fisher's exact test, two-sided:
+  p = 1.5e-7 for both tasks together (it was p = 0.08 at 6 runs a side). Each task alone
+  also clears p < 0.05 (`steam-upload-prep` 1.1e-5, `steam-patch-upload` 0.011).
+- **The mistakes without the skill are the same ones as before.** All 10 `steam-upload-prep`
+  runs left `SetLive "default"` in the app build. 6 of 10 `steam-patch-upload` runs uploaded
+  junk files (`_DoNotShip` folders or logs).
+- **Haiku loaded the skill in every run** this time, against 5 of 6 Steam runs on 2026-11-29.
+  Two runs didn't run the checker and solved their task from the skill's rules. One of
+  them tried to Glob the skill folder to find `steam_check.py`, which the sandbox refuses (#19).
+- **What changed since 2026-11-29:** `steam-release-checklist` gained the `depots-share-files`
+  check and one clause in its description. Neither task depends on that check, and
+  rescoring the 2026-11-29 run with today's checks gives the same 1/6 and 5/6.
+
 **2026-11-29: Claude Code 2.1.332, all 17 tasks, 3 runs per task and condition.** Two
 models, `claude-sonnet-5-5` and `claude-haiku-5-5`, at default effort with a $2 budget per run:
 204 runs in all. The per-task tables are in [`published/`](published/)
@@ -84,7 +111,7 @@ models, `claude-sonnet-5-5` and `claude-haiku-5-5`, at default effort with a $2 
   three `steam-patch-upload` runs. Every Haiku run that loaded `steam-release-checklist`
   solved its task. The one "with" run that didn't load it made the same `SetLive` mistake.
   At 6 runs a side, 5/6 vs 1/6 is suggestive (Fisher's exact test, two-sided p = 0.08), not
-  proven.
+  proven. The 2026-12-01 rerun above, with 10 runs per task and condition, confirmed it: 4/20 vs 20/20.
 - **Haiku with skills lost two runs that the other side solved.** In `loc-playtest-strings` it
   missed a placeholder mismatch after trying to Glob the skill folder, which the sandbox
   refuses. In `roblox-publish-review` it fixed the loop, then also rewrote working late-join
@@ -93,8 +120,8 @@ models, `claude-sonnet-5-5` and `claude-haiku-5-5`, at default effort with a $2 
 - **Haiku used the skills about half as often** (22 of 51 runs, against 40 for Sonnet).
 - **What this suggests:** the skills help most where the right answer depends on a rule that
   isn't common knowledge (Steam's `SetLive` and depot exclusions) and the model is smaller.
-  Next: more tasks built around rules like that, and more Haiku runs to tighten the Steam
-  result.
+  Next: more tasks built around rules like that (four were added after this run), and more
+  Haiku runs to tighten the Steam result (done on 2026-12-01, above).
 
 How the numbers were checked. A one-run smoke test came first, and it showed that the
 Godot and Roblox find-the-problem projects had real bugs in their "clean" files: exits that
