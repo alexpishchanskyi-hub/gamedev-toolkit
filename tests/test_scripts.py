@@ -426,6 +426,47 @@ class LocCheckTest(unittest.TestCase):
         self.assertEqual(loc_check.main([str(FIX / "unity_project")]), 2)
         self.assertEqual(loc_check.main([str(self.LOC / "nope")]), 2)
 
+    def test_length_ratio(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "ui.csv").write_text(
+                "keys,en,de,ja\n"
+                "SAVE,Save your progress,Speichern Sie Ihren gesamten Spielfortschritt jetzt,進行状況を保存\n"
+                "OK,OK,Einverstanden,了解\n"
+                "MAP,Open the map now,Karte öffnen,今すぐ地図を開いてください\n"
+                'JOINED,{player_name} joined the game,"<color=#ffcc00><b>{player_name}</b></color> ist beigetreten",'
+                "{player_name}が参加した\n", encoding="utf-8")
+            (root / "de.po").write_text(
+                'msgid ""\nmsgstr ""\n"Language: de\\n"\n"Plural-Forms: nplurals=2; plural=(n != 1);\\n"\n\n'
+                'msgid "One enemy defeated"\nmsgid_plural "{count} enemies were defeated"\n'
+                'msgstr[0] "Ein Gegner wurde jetzt besiegt"\n'
+                'msgstr[1] "{count} Gegner wurden in diesem Kampf endgültig besiegt"\n', encoding="utf-8")
+
+            def hits(**kw):
+                rep = loc_check.check([root], **kw)
+                return {(f["file"], f["line"], f["locale"]): f for f in rep["findings"] if f["code"] == "length-ratio"}
+
+            found = hits()
+            self.assertEqual(set(found), {("ui.csv", 2, "de"), ("ui.csv", 4, "ja"), ("de.po", 6, "de")})
+            self.assertEqual(found[("ui.csv", 2, "de")]["severity"], "info")
+            self.assertIn("2.8x", found[("ui.csv", 2, "de")]["message"])        # 51 vs 18 columns
+            self.assertIn("(26 vs 16 columns", found[("ui.csv", 4, "ja")]["message"])  # 13 CJK chars, 2 columns each
+            # 'OK' is under the minimum width; {player_name} and <color>/<b> are not counted
+            # form 0 is 30 columns: over 1.5x 'One enemy defeated' but not over the longer msgid_plural
+            self.assertTrue(found[("de.po", 6, "de")]["message"].startswith("Plural form 1: "))
+            self.assertEqual(set(hits(max_ratio=2.5)), {("ui.csv", 2, "de")})
+            self.assertEqual(hits(max_ratio=0), {})
+
+            out = io.StringIO()
+            with redirect_stdout(out):
+                self.assertEqual(loc_check.main([str(root), "--json", "--max-ratio", "2.5"]), 0)
+            rep = json.loads(out.getvalue())
+            self.assertEqual([f["key"] for f in rep["findings"] if f["code"] == "length-ratio"], ["SAVE"])
+            out = io.StringIO()
+            with redirect_stdout(out):
+                loc_check.main([str(root)])
+            self.assertRegex(out.getvalue(), r"\[info\] length-ratio: ui\.csv:2 \[de\] SAVE - Translation is 2\.8x")
+
 
 def fake_png(path: Path, w: int, h: int, ctype: int = 6, trns: bool = False) -> None:
     """A PNG header with only IHDR (and optional tRNS): enough for the dimension reader."""

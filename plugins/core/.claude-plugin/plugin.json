@@ -1,6 +1,6 @@
 {
   "name": "core",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Engine-agnostic game-dev skills: repo setup with Git LFS, translation checks, Steam release checks, game feel, performance budgets.",
   "author": {
     "name": "flxnsee",

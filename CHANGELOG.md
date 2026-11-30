@@ -16,6 +16,11 @@ All notable changes to this project are documented here. Versions follow
   allocations in Update. The skill covers lifecycle, serialization, Input System, movement
   and async patterns.
 - Fixture project and tests for the C# linter.
+- **core** 0.3.0: `loc_check.py` reports `length-ratio` (info) when a translation's display
+  width is more than `--max-ratio` (default 1.5) times the source's, a common cause of text
+  overflowing buttons and labels. Placeholders and rich-text tags are not counted, CJK and
+  other full-width characters count as 2 columns, sources under 12 columns are skipped, and
+  plural forms are compared with the longer of `msgid` / `msgid_plural`.
 
 ## [0.4.0] - 2026-11-29
 
