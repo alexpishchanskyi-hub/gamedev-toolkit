@@ -36,7 +36,7 @@ file, `LocalPath` wildcards, `Recursive`, `FileExclusion`. It never runs steamcm
 | `vdf-syntax`, `bad-appid`, `no-depots`, `bad-depot-id`, `not-app-build`, `not-depot-build` | error | The script won't run. Fix the line shown |
 | `content-root-missing`, `depot-script-missing`, `installscript-missing` | error | A path in the script doesn't exist. `ContentRoot` is relative to the script file |
 | `mapping-matches-nothing`, `empty-depot` | error | A `FileMapping` uploads nothing |
-| `depots-share-files` | error (warning without an executable) | Two depots of one app upload the same files: usually a depot script copied from another platform that still points at that platform's build, so one platform gets the other's game. Give each depot its own `ContentRoot` and exclusions; put truly shared files in one shared depot |
+| `depots-share-files` | error (warning unless the game's executable is shared) | Two depots of one app upload the same files: usually a depot script copied from another platform that still points at that platform's build, so one platform gets the other's game. Give each depot its own `ContentRoot` and exclusions; put truly shared files in one shared depot. Libraries (`.so`, `.dylib`) and installers in subfolders (`_CommonRedist`) only make it a warning |
 | `old-capsule-size`, `logo-not-transparent` | error | Since August 2024 Steam only accepts the new capsule sizes. The library logo must be a transparent PNG |
 | `unmapped-files` | warning | Files in `ContentRoot` that no depot uploads. Usually a missing `"Recursive" "1"` (it is off unless set) |
 | `ships-debug-symbols`, `ships-junk` | warning | `.pdb`, `.dSYM`, `.debug`, logs, `.DS_Store`, VCS folders. Exclude them; keep symbols for crash reports |

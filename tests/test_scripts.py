@@ -581,9 +581,9 @@ class SteamCheckTest(unittest.TestCase):
             (root / "build" / "common" / "music.ogg").write_text("ogg")
             scripts = root / "scripts"
             scripts.mkdir()
-            (scripts / "app_build_500.vdf").write_text(
-                '"AppBuild"\n{\n\t"AppID" "500"\n\t"ContentRoot" "..\\build\\"\n\t"SetLive" "beta"\n\t"Depots"\n\t{\n'
-                '\t\t"501" "depot_501.vdf"\n\t\t"502" "depot_502.vdf"\n\t\t"503" "depot_503.vdf"\n\t}\n}\n')
+            app = ('"AppBuild"\n{\n\t"AppID" "500"\n\t"ContentRoot" "..\\build\\"\n\t"SetLive" "beta"\n\t"Depots"\n\t{\n'
+                   '\t\t"501" "depot_501.vdf"\n\t\t"502" "depot_502.vdf"\n\t\t"503" "depot_503.vdf"\n\t}\n}\n')
+            (scripts / "app_build_500.vdf").write_text(app)
             # 502 was copied from 501 and still points at the Windows build
             (scripts / "depot_501.vdf").write_text(depot(501, "..\\build\\win\\"))
             (scripts / "depot_502.vdf").write_text(depot(502, "..\\build\\win\\"))
@@ -599,6 +599,21 @@ class SteamCheckTest(unittest.TestCase):
             (scripts / "depot_503.vdf").write_text(depot(503, "..\\build\\win\\", "data\\*"))
             share = [f for f in steam_check.check([scripts])["findings"] if f["code"] == "depots-share-files"]
             self.assertEqual([(f["severity"], f["depot"]) for f in share], [("warning", "503")])
+            # an installer in a subfolder or a shared library in two depots is a duplicate download, not a copied build
+            redist = root / "build" / "redist" / "_CommonRedist"
+            redist.mkdir(parents=True)
+            (redist / "vcredist_x64.exe").write_bytes(b"MZ\x90\x00redist")
+            (root / "build" / "linux" / "UnityPlayer.so").write_bytes(b"\x7fELFlib")
+            (scripts / "app_build_500.vdf").write_text(
+                app.replace('"503" "depot_503.vdf"', '"503" "depot_503.vdf"\n\t\t"504" "depot_504.vdf"'))
+            (scripts / "depot_503.vdf").write_text(depot(503, "..\\build\\redist\\"))
+            (scripts / "depot_504.vdf").write_text(depot(504, "..\\build\\redist\\"))
+            share = [f for f in steam_check.check([scripts])["findings"] if f["code"] == "depots-share-files"]
+            self.assertEqual([(f["severity"], f["depot"]) for f in share], [("warning", "504")])
+            (scripts / "depot_504.vdf").write_text(depot(504, "..\\build\\linux\\", "UnityPlayer.so"))
+            share = [f for f in steam_check.check([scripts])["findings"] if f["code"] == "depots-share-files"]
+            self.assertEqual([(f["severity"], f["depot"]) for f in share], [("warning", "504")])
+            self.assertIn("UnityPlayer.so", share[0]["message"])
 
     def test_broken_and_odd_scripts(self):
         rep = steam_check.check([self.STEAM / "scripts/broken", self.STEAM / "scripts/nested"])

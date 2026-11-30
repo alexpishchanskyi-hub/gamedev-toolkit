@@ -26,8 +26,9 @@ All notable changes to this project are documented here. Versions follow
   message gives the standard gettext header for that language. CLDR's 3-form headers for
   French, Spanish, Italian, Portuguese and Catalan are accepted.
 - **core** 0.3.0: `steam_check.py` reports `depots-share-files` when two depots of one app
-  upload the same files. It's an error when they include an executable, which usually means
-  a depot script was copied from another platform and still ships that platform's build.
+  upload the same files. It's an error when they include the game's own executable, which
+  usually means a depot script was copied from another platform and still ships that platform's
+  build; shared libraries or redistributable installers are a warning.
 - 4 find-the-problem eval tasks built around rules that aren't common knowledge:
   `unreal-gc-crash` (a `UObject` the weapon creates, kept in a raw pointer, so the garbage
   collector frees it about a minute in), `unity-release-exceptions` (legacy `Input` in an

@@ -363,26 +363,40 @@ def check_app_script(path: Path, rel, findings: list[Finding]) -> tuple[dict, li
 
 # ---------------------------------------------------------------- shipped files
 
+def is_game_binary(depot_path: str, local: Path) -> bool:
+    """The game's own launch binary: an executable at the top of the depot or inside a .app bundle. Shared libraries
+    (UnityPlayer.so, .dylib), launch scripts and installers in subfolders (_CommonRedist/vcredist_x64.exe) don't count:
+    two depots can legitimately carry those."""
+    name = local.name.lower()
+    if name.endswith((".so", ".dylib", ".sh", ".bat")) or ".so." in name:
+        return False
+    top = "/" not in depot_path or ".app/contents/macos/" in depot_path.lower()
+    return top and is_executable(local)
+
+
 def check_depot_overlap(depots: list[Depot], findings: list[Finding], rel) -> None:
     """Depots of one app that upload the same local files: usually a depot script copied from another platform's
     and still pointing at that platform's build. Shared content belongs in one depot that both platforms get."""
+    resolved = [{f.resolve(): dp for dp, f in d.files.items()} for d in depots]
     for i, a in enumerate(depots):
-        a_files = {f.resolve() for f in a.files.values()}
-        for b in depots[i + 1:]:
-            shared = a_files & {f.resolve() for f in b.files.values()}
+        for j in range(i + 1, len(depots)):
+            b = depots[j]
+            shared = resolved[i].keys() & resolved[j].keys()
             if not shared:
                 continue
-            exe = sorted(f for f in shared if is_executable(f))
-            where = rel(Path(os.path.commonpath(list(shared))) if len(shared) > 1 else next(iter(shared)).parent)
+            exe = sorted(f for f in shared if is_game_binary(resolved[i][f], f) or is_game_binary(resolved[j][f], f))
+            what = (f"the same {len(shared)} files from {rel(Path(os.path.commonpath(list(shared))))}" if len(shared) > 1
+                    else rel(next(iter(shared))))
             if exe:
                 findings.append(Finding("error", "depots-share-files", b.script,
-                                        f"Depots {a.id} and {b.id} upload the same {len(shared)} files from {where}, including "
-                                        f"{rel(exe[0])}, so both ship one platform's build. Check ContentRoot and LocalPath "
-                                        f"in each depot's script.", None, b.id))
+                                        f"Depots {a.id} and {b.id} both upload {what}"
+                                        f"{', including ' + rel(exe[0]) if len(shared) > 1 else ''}, the game's own executable, "
+                                        "so both ship one platform's build. Check ContentRoot and LocalPath in each depot's "
+                                        "script.", None, b.id))
             else:
                 findings.append(Finding("warning", "depots-share-files", b.script,
-                                        f"Depots {a.id} and {b.id} both upload {len(shared)} files from {where}. Players who "
-                                        "get both download them twice; put shared files in one depot instead.", None, b.id))
+                                        f"Depots {a.id} and {b.id} both upload {what}. Players who get both download it "
+                                        "twice; put shared files in one depot instead.", None, b.id))
 
 
 def check_shipped(depots: list[Depot], findings: list[Finding], out_dirs: list[Path], rel) -> None:
