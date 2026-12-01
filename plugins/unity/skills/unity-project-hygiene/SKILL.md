@@ -1,6 +1,6 @@
 ---
 name: unity-project-hygiene
-description: Checks a Unity project for the version-control problems behind "Missing Script", swapped or lost references and unmergeable scenes - assets without .meta files, orphan .meta files, duplicate or malformed GUIDs, binary scenes and prefabs, wrong Asset Serialization mode, hidden meta files, a bad .gitignore and tracked Library/ folders. Use when references break after a pull or merge, after copying assets between projects outside Unity, before a first commit, when setting up Unity with Git, or when the user asks to audit or clean up a Unity repo. Also gives safe rules for AI agents editing Unity files.
+description: Use before changing a Unity project's files outside the editor (renaming, moving, copying or deleting scripts and assets, or editing .meta, .prefab, .unity or .asset files), when references turn into "Missing Script" or point at the wrong asset after a pull or merge, when scenes won't merge, and when setting up or auditing a Unity repo. Checks without opening Unity for assets without .meta files, orphan .meta files, duplicate or malformed GUIDs, binary scenes and prefabs, wrong Asset Serialization mode, hidden meta files, a bad .gitignore and tracked Library/ folders, and gives safe rules for editing Unity files by hand or as an AI agent.
 license: MIT
 compatibility: Python 3.10+, standard library only. Unity itself is not required. Optional git for tracked-file checks.
 metadata:

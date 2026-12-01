@@ -1,6 +1,6 @@
 ---
 name: unreal-cpp-gameplay
-description: Writes correct Unreal Engine 5 gameplay C++ that compiles the first time and doesn't crash - naming prefixes, UCLASS/UPROPERTY/UFUNCTION specifiers, TObjectPtr and garbage collection, CreateDefaultSubobject vs NewObject vs SpawnActor, Enhanced Input setup, Build.cs dependencies, Blueprint exposure, timers instead of Tick, replication basics, logging, and building from the command line. Use whenever writing or reviewing Unreal C++ (AActor, ACharacter, UActorComponent, UGameInstanceSubsystem, GAS-free gameplay code), fixing "unresolved external symbol" or UHT errors, or deciding between C++ and Blueprint.
+description: Use for any task that writes, fixes or reviews Unreal Engine 5 C++ (AActor, ACharacter, UActorComponent, subsystems), including crashes from UObject pointers the garbage collector freed, "unresolved external symbol" or UHT errors, and choosing between C++ and Blueprint. Covers naming prefixes, UCLASS/UPROPERTY/UFUNCTION specifiers, TObjectPtr, TWeakObjectPtr, IsValid and garbage collection, CreateDefaultSubobject vs NewObject vs SpawnActor, Enhanced Input, Build.cs dependencies, Blueprint exposure, timers instead of Tick, replication basics, logging and building from the command line.
 license: MIT
 metadata:
   author: gamedev-toolkit
