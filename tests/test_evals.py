@@ -249,6 +249,18 @@ class EvalTasksTest(unittest.TestCase):
                                        "            transform.position = lastSeen + offset;")
         self.assertTrue(solved_then("unity-release-exceptions", keep_last_position)["solved"])
 
+        # so does a null-safe copy of the original ?? fallback (#34)
+        def ternary(p):
+            edit(p / bar, follow_line, "Vector3 basePos = target != null ? target.position : transform.position;\n"
+                                       "            transform.position = basePos + offset;")
+        self.assertTrue(solved_then("unity-release-exceptions", ternary)["solved"])
+
+        # and an early return when the enemy is gone
+        def early_return(p):
+            edit(p / bar, follow_line, "if (target == null) return;\n"
+                                       "            transform.position = target.position + offset;")
+        self.assertTrue(solved_then("unity-release-exceptions", early_return)["solved"])
+
         # but a position that's never updated from the target doesn't follow it
         def frozen_position(p):
             edit(p / bar, follow_line, "transform.position = lastSeen + offset;")

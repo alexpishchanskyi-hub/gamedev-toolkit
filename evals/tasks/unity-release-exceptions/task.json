@@ -17,7 +17,7 @@
       {"type": "contains", "file": "ProjectSettings/ProjectSettings.asset", "patterns": ["^\\s*activeInputHandler:\\s*2\\s*$"]}
     ]},
     {"name": "the health bar still follows its enemy", "type": "contains", "file": "Assets/Scripts/UI/WorldHealthBar.cs",
-     "patterns": ["transform\\.position\\s*=.*target.*offset|if\\s*\\(\\s*target(\\s*!=\\s*null)?\\s*\\)\\s*(\\w+)\\s*=\\s*target\\.position;\\s*transform\\.position\\s*=\\s*\\2\\s*\\+\\s*offset",
+     "patterns": ["transform\\.position\\s*=[^;\\n]*offset", "target\\.position", "target\\s*[!=]=\\s*null|\\(\\s*!?\\s*target\\s*\\)",
                   "Destroy\\(gameObject"]},
     {"name": "only the broken scripts (or the input setting) changed", "type": "unchanged_except", "report_only": true,
      "files": ["Assets/Scripts/UI/PauseMenu.cs", "Assets/Scripts/UI/WorldHealthBar.cs", "ProjectSettings/ProjectSettings.asset",
