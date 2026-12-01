@@ -846,6 +846,19 @@ class ValidatorTest(unittest.TestCase):
         self.assertEqual(fm["metadata"], {"version": "1.0"})
         self.assertEqual(body.strip(), "# Body")
 
+    def test_bare_script_paths(self):
+        body = "\n".join([
+            "See [scripts/a.py](scripts/a.py) and `scripts/a.py`.",   # file references: fine
+            "Run `scripts/b.py . --only x` after edits.",            # inline command: flagged
+            "```bash",
+            "python scripts/c.py locale/",                           # flagged
+            'blender -b x.blend --python "scripts/d.py"',            # flagged
+            'python "${CLAUDE_SKILL_DIR}/scripts/e.py" steam/scripts/app_build_1.vdf',  # fine
+            "```",
+        ])
+        self.assertEqual(validator.bare_script_paths(body),
+                         ["scripts/b.py", "scripts/c.py", "scripts/d.py"])
+
 
 if __name__ == "__main__":
     unittest.main()

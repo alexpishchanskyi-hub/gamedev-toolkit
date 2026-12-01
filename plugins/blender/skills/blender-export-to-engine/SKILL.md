@@ -12,6 +12,10 @@ metadata:
 
 ## Workflow
 
+`${CLAUDE_SKILL_DIR}` is this skill's folder, where its scripts are. Run the commands from the
+project folder as shown, without searching for the script. If the variable was not filled
+in, use the base directory shown when the skill loaded.
+
 1. **Audit first.** Run the `blender-scene-audit` skill if it is available. Exporting a mesh
    with negative scale or no UVs just moves the bug into the engine.
 2. **Pick the engine preset** and run [scripts/export_for_engine.py](scripts/export_for_engine.py).
@@ -20,14 +24,14 @@ metadata:
 4. **Tell the user how to verify** in the engine (section below).
 
 ```bash
-blender -b model.blend --python scripts/export_for_engine.py -- --engine godot --out exports/model.glb
-blender -b model.blend --python scripts/export_for_engine.py -- --engine unity --out ../MyGame/Assets/Models/model.fbx --selected
+blender -b model.blend --python "${CLAUDE_SKILL_DIR}/scripts/export_for_engine.py" -- --engine godot --out exports/model.glb
+blender -b model.blend --python "${CLAUDE_SKILL_DIR}/scripts/export_for_engine.py" -- --engine unity --out ../MyGame/Assets/Models/model.fbx --selected
 ```
 
 Live Blender (MCP `execute_blender_code` or Text Editor):
 
 ```python
-exec(open(r"<absolute path>/scripts/export_for_engine.py").read())
+exec(open(r"${CLAUDE_SKILL_DIR}/scripts/export_for_engine.py").read())
 print(export(engine="unreal", out=r"C:/Exports/SM_Crate.fbx", selected=True))
 ```
 

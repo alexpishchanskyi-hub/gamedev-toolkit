@@ -24,10 +24,14 @@ Then write code for that version, and run the linter on what you wrote.
 
 ## Run the linter
 
+`${CLAUDE_SKILL_DIR}` is this skill's folder, where its scripts are. Run the commands from the
+project folder as shown, without searching for the script. If the variable was not filled
+in, use the base directory shown when the skill loaded.
+
 ```bash
-python scripts/unity_csharp_lint.py path/to/UnityProject             # whole project
-python scripts/unity_csharp_lint.py . --only Assets/Scripts/Player.cs  # just the files you changed
-python scripts/unity_csharp_lint.py . --json
+python "${CLAUDE_SKILL_DIR}/scripts/unity_csharp_lint.py" path/to/UnityProject             # whole project
+python "${CLAUDE_SKILL_DIR}/scripts/unity_csharp_lint.py" . --only Assets/Scripts/Player.cs  # just the files you changed
+python "${CLAUDE_SKILL_DIR}/scripts/unity_csharp_lint.py" . --json
 ```
 
 `Assets/Plugins/` (usually third-party code) is skipped unless you pass `--include-plugins`.
@@ -212,7 +216,7 @@ void Update()
 
 ## After writing code
 
-1. Run `scripts/unity_csharp_lint.py . --only <files you changed>` and fix what it reports.
+1. Run `python "${CLAUDE_SKILL_DIR}/scripts/unity_csharp_lint.py" . --only <files you changed>` and fix what it reports.
 2. If Unity is installed and the editor is closed, the `unity-batchmode` skill's compile check
    (`-batchmode -nographics -quit`, then search the log for `error CS`) proves it compiles.
    If a Unity MCP server is connected, ask it to refresh assets and read the console instead.

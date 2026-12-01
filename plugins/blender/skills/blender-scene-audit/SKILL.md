@@ -16,10 +16,14 @@ writes, so triangle counts match the engine.
 
 ## Run it
 
+`${CLAUDE_SKILL_DIR}` is this skill's folder, where its scripts are. Run the commands from the
+project folder as shown, without searching for the script. If the variable was not filled
+in, use the base directory shown when the skill loaded.
+
 **Headless on a .blend file** (no UI, safe for CI):
 
 ```bash
-blender -b path/to/model.blend --python scripts/scene_audit.py -- --max-tris 5000
+blender -b path/to/model.blend --python "${CLAUDE_SKILL_DIR}/scripts/scene_audit.py" -- --max-tris 5000
 ```
 
 Options after `--`: `--selected` (only the selected objects; in a headless file this is
@@ -34,7 +38,7 @@ Finding Blender: `blender` on PATH; Windows default
 
 ```python
 import json
-exec(open(r"<absolute path>/scripts/scene_audit.py").read())
+exec(open(r"${CLAUDE_SKILL_DIR}/scripts/scene_audit.py").read())
 print(json.dumps(audit(selected_only=False, max_tris=5000), indent=1))
 ```
 

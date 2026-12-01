@@ -17,10 +17,14 @@ checks both without opening Studio.
 
 ## Run
 
+`${CLAUDE_SKILL_DIR}` is this skill's folder, where its scripts are. Run the commands from the
+project folder as shown, without searching for the script. If the variable was not filled
+in, use the base directory shown when the skill loaded.
+
 ```bash
-python scripts/luau_lint.py path/to/rojo-project            # human-readable
-python scripts/luau_lint.py . --json                        # for parsing
-python scripts/luau_lint.py . --include-packages            # also lint Wally Packages/
+python "${CLAUDE_SKILL_DIR}/scripts/luau_lint.py" path/to/rojo-project            # human-readable
+python "${CLAUDE_SKILL_DIR}/scripts/luau_lint.py" . --json                        # for parsing
+python "${CLAUDE_SKILL_DIR}/scripts/luau_lint.py" . --include-packages            # also lint Wally Packages/
 ```
 
 Exit code `0` = no errors, `1` = errors, `2` = no `.luau`/`.lua` files. The linter reads
