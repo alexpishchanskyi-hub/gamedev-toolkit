@@ -60,6 +60,27 @@ Don't edit the generated `project/` or `solution/` folders by hand.
 
 ## Results
 
+**2026-12-01: Haiku on the 2 Steam tasks, without / minimal / with (#25).** 10 runs per task
+and condition, same Claude Code version, model, effort and budget as below, 60 runs. The
+`minimal` stub skills keep the names, descriptions and scripts, but their body only says to run
+the script before finishing. [Table](published/2026-12-01-haiku-minimal-steam.md).
+
+| | Haiku without | Haiku minimal | Haiku with |
+| --- | --- | --- | --- |
+| `steam-upload-prep` | 0/10 | 10/10 | 10/10 |
+| `steam-patch-upload` | 7/10 | 10/10 | 10/10 |
+| **Both Steam tasks** | **7/20** | **20/20** | **20/20** |
+| Runs that ran a checker script | 0/20 | 20/20 | 20/20 |
+| Cost (20 runs) | $0.16 | $0.13 | $0.13 |
+
+- **On these two tasks, the checker run is the whole gain.** The stub that only says "run the
+  script" solved exactly as often as the full skill, at the same cost. Minimal vs without:
+  p = 1.3e-5 (Fisher's exact test, two-sided).
+- **That holds for tasks where the checker catches every mistake.** `steam_check.py` reports both
+  `SetLive "default"` and the junk files, so an agent that runs it and fixes what it reports
+  can't miss them. Tasks where a correct fix needs a rule the checker doesn't test are next:
+  the other rare-rule tasks, and Sonnet.
+
 **2026-12-01: Haiku with skills, before and after rewriting 10 skill descriptions (#20).**
 All 21 tasks, 3 runs each, "with" condition only, same Claude Code version, model, effort
 and budget as below. Before is `main` after #19; after changes only the `description`s.
