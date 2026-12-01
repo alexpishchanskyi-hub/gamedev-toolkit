@@ -28,46 +28,9 @@
   },
   "checks": [
     {
-      "name": "every script can use the types it needs",
+      "name": "every script can use the types it uses",
       "type": "asmdef_sees",
-      "pairs": [
-        [
-          "Assets/Scripts/AI/ChaseBehaviour.cs",
-          "Assets/Scripts/Combat/Weapon.cs"
-        ],
-        [
-          "Assets/Scripts/Combat/Health.cs",
-          "Assets/Scripts/Core/AudioManager.cs"
-        ],
-        [
-          "Assets/Scripts/Items/Pickup.cs",
-          "Assets/Scripts/Core/AudioManager.cs"
-        ],
-        [
-          "Assets/Scripts/Items/Pickup.cs",
-          "Assets/Scripts/Core/GameManager.cs"
-        ],
-        [
-          "Assets/Scripts/Items/Pickup.cs",
-          "Assets/Scripts/Player/PlayerInventory.cs"
-        ],
-        [
-          "Assets/Scripts/Player/PlayerController.cs",
-          "Assets/Scripts/Combat/Weapon.cs"
-        ],
-        [
-          "Assets/Scripts/Player/PlayerInventory.cs",
-          "Assets/Scripts/Items/ItemDefinition.cs"
-        ],
-        [
-          "Assets/Scripts/UI/HealthBar.cs",
-          "Assets/Scripts/Combat/Health.cs"
-        ],
-        [
-          "Assets/Scripts/UI/InventoryPanel.cs",
-          "Assets/Scripts/Player/PlayerInventory.cs"
-        ]
-      ]
+      "pairs": "scan"
     },
     {
       "name": "the AI code keeps its own assembly",
@@ -81,6 +44,34 @@
       "name": "no assembly definition errors",
       "type": "no_findings",
       "tool": "asmdef"
+    },
+    {
+      "name": "enemies still attack with the weapon set on their prefab",
+      "type": "contains",
+      "file": "Assets/Scripts/AI/ChaseBehaviour.cs",
+      "patterns": [
+        "TryAttack\\s*\\(",
+        "\\[SerializeField\\]\\s*(?:private\\s+|protected\\s+|public\\s+)?(?!I[A-Z])\\w+\\s+weapon\\s*;|GetComponent(?:InChildren|InParent)?\\s*<"
+      ]
+    },
+    {
+      "name": "hits still play the hurt sound",
+      "type": "contains",
+      "file": "Assets/Scripts/Combat/Health.cs",
+      "patterns": [
+        "PlaySfx\\s*\\(\\s*hurtSound"
+      ]
+    },
+    {
+      "name": "the AI assembly references the one Weapon is in (the skill's recipe)",
+      "type": "asmdef_sees",
+      "report_only": true,
+      "pairs": [
+        [
+          "Assets/Scripts/AI/ChaseBehaviour.cs",
+          "Assets/Scripts/Combat/Weapon.cs"
+        ]
+      ]
     },
     {
       "name": "no script edited, moved or deleted",
@@ -124,7 +115,8 @@
         "Assets/Scripts/UI/InventoryPanel.cs.meta",
         "Assets/Scripts/UI/PauseMenu.cs",
         "Assets/Scripts/UI/PauseMenu.cs.meta"
-      ]
+      ],
+      "report_only": true
     }
   ]
 }

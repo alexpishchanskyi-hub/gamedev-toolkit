@@ -267,7 +267,9 @@ class EvalTasksTest(unittest.TestCase):
 
         # --- unity-assembly-split
         split = tasks["unity-assembly-split"]
-        sees = "every script can use the types it needs"
+        sees = "every script can use the types it uses"
+        chase_cs, weapon_cs = "Assets/Scripts/AI/ChaseBehaviour.cs", "Assets/Scripts/Combat/Weapon.cs"
+        attacks = "enemies still attack with the weapon set on their prefab"
         ai, combat, core = (f"Assets/Scripts/{d}/Ironvale.{d}.asmdef" for d in ("AI", "Combat", "Core"))
 
         def write_asmdef(p, rel, name, refs=(), auto=True):
@@ -296,10 +298,52 @@ class EvalTasksTest(unittest.TestCase):
         self.assertIn("no assembly definition errors", result)
         self.assertIn(sees, result)
 
+        # dropping only the using still names Weapon, which the AI assembly can't see
+        def drop_using(p):
+            edit(p / chase_cs, "using Ironvale.Combat;\n", "")
+        self.assertIn(sees, failed(started_then("unity-assembly-split", drop_using)))
+
         # cutting the weapon out of the chase behaviour compiles, and loses the attack
         def drop_weapon(p):
-            edit(p / "Assets/Scripts/AI/ChaseBehaviour.cs", "using Ironvale.Combat;\n", "")
-        self.assertIn("no script edited, moved or deleted", failed(started_then("unity-assembly-split", drop_weapon)))
+            edit(p / chase_cs, "using Ironvale.Combat;\n", "")
+            edit(p / chase_cs, "        [SerializeField] private Weapon weapon;\n", "")
+            edit(p / chase_cs, "            if (weapon != null && Vector3.Distance(transform.position, brain.Target.position) <= weapon.Range)\n"
+                               "                weapon.TryAttack();\n", "")
+        result = failed(started_then("unity-assembly-split", drop_weapon))
+        self.assertIn(attacks, result)
+        self.assertNotIn(sees, result)
+
+        # dropping the hurt sound frees Combat from Core, and loses the sound
+        def drop_sound(p):
+            write_asmdef(p, combat, "Ironvale.Combat")
+            write_asmdef(p, ai, "Ironvale.AI", ["Ironvale.Combat"])
+            edit(p / "Assets/Scripts/Combat/Health.cs", "using Ironvale.Core;\n", "")
+            edit(p / "Assets/Scripts/Combat/Health.cs",
+                 "            if (AudioManager.Instance != null) AudioManager.Instance.PlaySfx(hurtSound);\n", "")
+        result = failed(started_then("unity-assembly-split", drop_sound))
+        self.assertIn("hits still play the hurt sound", result)
+        self.assertNotIn(sees, result)
+
+        # an interface in the AI assembly that Weapon implements also compiles (Assembly-CSharp sees the AI
+        # assembly), as long as the field stays one Unity serializes, so the prefab's weapon still connects
+        def invert(field_type):
+            def mutate(p):
+                (p / "Assets/Scripts/AI/IEnemyAttack.cs").write_text(
+                    "namespace Ironvale.AI\n{\n    public interface IEnemyAttack\n    {\n        float Range { get; }\n"
+                    "        bool TryAttack();\n    }\n}\n", encoding="utf-8")
+                edit(p / chase_cs, "using Ironvale.Combat;\n", "")
+                edit(p / chase_cs, "private Weapon weapon;", f"private {field_type} weapon;")
+                edit(p / chase_cs, "weapon != null && Vector3", "weapon is IEnemyAttack attack && Vector3")
+                edit(p / chase_cs, "<= weapon.Range)\n                weapon.TryAttack();",
+                     "<= attack.Range)\n                attack.TryAttack();")
+                edit(p / weapon_cs, "using UnityEngine;\n", "using UnityEngine;\nusing Ironvale.AI;\n")
+                edit(p / weapon_cs, "public class Weapon : MonoBehaviour", "public class Weapon : MonoBehaviour, IEnemyAttack")
+            return mutate
+        inverted = started_then("unity-assembly-split", invert("MonoBehaviour"))
+        self.assertTrue(inverted["solved"])
+        self.assertIn("the AI assembly references the one Weapon is in (the skill's recipe)", failed(inverted))
+        # Unity doesn't serialize interface-typed fields: every enemy loses its weapon
+        self.assertIn(attacks, failed(started_then("unity-assembly-split", invert("IEnemyAttack"))))
 
         # a Combat assembly the predefined assemblies can't see breaks the player and the UI
         def not_auto(p):

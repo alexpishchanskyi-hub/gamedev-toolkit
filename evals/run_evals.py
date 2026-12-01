@@ -184,6 +184,25 @@ def unity_assemblies(project: Path) -> tuple[dict[Path, dict], list[str]]:
     return defs, problems
 
 
+def csharp_type_uses(project: Path) -> list[tuple[str, str]]:
+    """[user, used] for every C# file under Assets/ that names a type declared in another file. A word match after
+    removing comments and strings: enough for the small eval projects, not a C# parser. Ambiguous names are skipped."""
+    code = {}
+    for f in sorted(project.glob("Assets/**/*.cs")):
+        text = re.sub(r'/\*.*?\*/|//[^\n]*|@?"(?:\\.|[^"\\\n])*"', " ", read(f), flags=re.S)
+        code[f.relative_to(project).as_posix()] = text
+    declared: dict[str, list[str]] = {}
+    for rel, text in code.items():
+        for name in set(re.findall(r"\b(?:class|struct|enum|interface|record)\s+(\w+)", text)):
+            declared.setdefault(name, []).append(rel)
+    uses = set()
+    for rel, text in code.items():
+        for name, where in declared.items():
+            if len(where) == 1 and where[0] != rel and re.search(rf"\b{name}\b", text):
+                uses.add((rel, where[0]))
+    return sorted(uses)
+
+
 def assembly_of(project: Path, script: str, defs: dict[Path, dict]) -> dict:
     p = project / script
     for d in p.parents:
@@ -198,10 +217,12 @@ def assembly_of(project: Path, script: str, defs: dict[Path, dict]) -> dict:
 def evaluate(check: dict, project: Path, original: Path) -> tuple[bool, str]:
     kind = check["type"]
     if kind == "asmdef_sees":
-        # each [user, used] pair: the script `user` compiles in an assembly that can use the types in `used`
+        # each [user, used] pair: the script `user` compiles in an assembly that can use the types in `used`.
+        # "pairs": "scan" derives the pairs from the project's own code, so any fix that compiles passes.
         defs, problems = unity_assemblies(project)
         blind = list(problems)
-        for user, used in check["pairs"]:
+        pairs = csharp_type_uses(project) if check["pairs"] == "scan" else check["pairs"]
+        for user, used in pairs:
             a, b = assembly_of(project, user, defs), assembly_of(project, used, defs)
             if a["name"] == b["name"]:
                 continue
