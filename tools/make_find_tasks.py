@@ -1799,13 +1799,18 @@ def unity_scene(instances: list[tuple[str, tuple[int, int, int]]], managers: boo
     fid = 100
     if managers:
         out.append(f"--- !u!1 &{fid}\nGameObject:\n  m_Component:\n  - component: {{fileID: {fid + 1}}}\n"
-                   f"  - component: {{fileID: {fid + 2}}}\n  - component: {{fileID: {fid + 3}}}\n  m_Name: Managers\n")
+                   f"  - component: {{fileID: {fid + 2}}}\n  - component: {{fileID: {fid + 3}}}\n"
+                   f"  - component: {{fileID: {fid + 4}}}\n  - component: {{fileID: {fid + 5}}}\n  m_Name: Managers\n")
         out.append(f"--- !u!4 &{fid + 1}\nTransform:\n  m_GameObject: {{fileID: {fid}}}\n  m_LocalPosition: {{x: 0, y: 0, z: 0}}\n")
         out.append(f"--- !u!114 &{fid + 2}\nMonoBehaviour:\n  m_GameObject: {{fileID: {fid}}}\n  m_Enabled: 1\n"
                    f"  m_Script: {unity_ref('Assets/Scripts/Core/GameManager.cs')}\n  firstLevel: Level01\n  respawnDelay: 2\n")
         out.append(f"--- !u!114 &{fid + 3}\nMonoBehaviour:\n  m_GameObject: {{fileID: {fid}}}\n  m_Enabled: 1\n"
-                   f"  m_Script: {unity_ref('Assets/Scripts/Core/AudioManager.cs')}\n  musicSource: {{fileID: 0}}\n"
-                   "  sfxSource: {fileID: 0}\n")
+                   f"  m_Script: {unity_ref('Assets/Scripts/Core/AudioManager.cs')}\n  musicSource: {{fileID: {fid + 4}}}\n"
+                   f"  sfxSource: {{fileID: {fid + 5}}}\n")
+        # AudioManager dereferences both sources, so they must be assigned: only the planted bugs may throw.
+        for src, loop in ((fid + 4, 1), (fid + 5, 0)):
+            out.append(f"--- !u!82 &{src}\nAudioSource:\n  m_GameObject: {{fileID: {fid}}}\n  m_Enabled: 1\n"
+                       f"  m_PlayOnAwake: 0\n  Loop: {loop}\n")
         fid += 10
     for prefab, (x, _, z) in instances:
         target = f"{{fileID: 1001, guid: {guid('unity:' + prefab)}, type: 3}}"
@@ -1846,8 +1851,11 @@ def unity_project(duplicate: bool) -> Tree:
     on_death = ["onDeath:", "  m_PersistentCalls:", "    m_Calls: []"]
 
     def weapon_fields(dmg, cooldown, rng_, projectile="{fileID: 0}", mask=128):
+        # Weapon reads muzzle.position whenever it has a projectile, so a ranged weapon fires from its own
+        # Transform (1001). An unassigned muzzle would be a second, unplanted exception.
+        muzzle = "{fileID: 0}" if projectile == "{fileID: 0}" else "{fileID: 1001}"
         return [f"damage: {dmg}", f"cooldown: {cooldown}", f"range: {rng_}", f"projectilePrefab: {projectile}",
-                "muzzle: {fileID: 0}", "targets:", "  serializedVersion: 2", f"  m_Bits: {mask}"]
+                f"muzzle: {muzzle}", "targets:", "  serializedVersion: 2", f"  m_Bits: {mask}"]
 
     prefabs = {
         "Player": unity_prefab("Player", [

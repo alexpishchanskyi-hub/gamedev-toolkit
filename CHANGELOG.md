@@ -43,6 +43,17 @@ All notable changes to this project are documented here. Versions follow
   generated per run, with the real names, descriptions and scripts but a body that only says
   to run the script before finishing, to tell the checker run apart from what the skill
   teaches. `run_evals.py minimal-skills <plugin> <dir>` writes a stub plugin to read.
+- Evals: `"report_only": true` on a check runs and summarizes it without counting it toward
+  `solved` or the score. `unity-release-exceptions` uses it for "only the broken scripts
+  changed".
+- `evals/README.md`: an audit of what each checker skill's body teaches that its checker
+  doesn't test, with candidate tasks for it (#34).
+
+### Fixed
+- Evals: the generated Unity project had two exceptions nobody planted, an Archer weapon with
+  no `muzzle` and an `AudioManager` with no `AudioSource`s. `unity-release-exceptions` now
+  also accepts a health bar that holds the enemy's last known position. Its published runs
+  and the #20 runs are rescored.
 
 ## [0.4.0] - 2026-11-29
 

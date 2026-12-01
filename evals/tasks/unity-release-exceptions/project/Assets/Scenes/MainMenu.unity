@@ -16,6 +16,8 @@ GameObject:
   - component: {fileID: 101}
   - component: {fileID: 102}
   - component: {fileID: 103}
+  - component: {fileID: 104}
+  - component: {fileID: 105}
   m_Name: Managers
 --- !u!4 &101
 Transform:
@@ -33,5 +35,17 @@ MonoBehaviour:
   m_GameObject: {fileID: 100}
   m_Enabled: 1
   m_Script: {fileID: 11500000, guid: 34f038a05525f7b401bf9dc125f62845, type: 3}
-  musicSource: {fileID: 0}
-  sfxSource: {fileID: 0}
+  musicSource: {fileID: 104}
+  sfxSource: {fileID: 105}
+--- !u!82 &104
+AudioSource:
+  m_GameObject: {fileID: 100}
+  m_Enabled: 1
+  m_PlayOnAwake: 0
+  Loop: 1
+--- !u!82 &105
+AudioSource:
+  m_GameObject: {fileID: 100}
+  m_Enabled: 1
+  m_PlayOnAwake: 0
+  Loop: 0

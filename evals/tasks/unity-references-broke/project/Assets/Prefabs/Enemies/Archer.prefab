@@ -96,7 +96,7 @@ MonoBehaviour:
   cooldown: 1.5
   range: 1.5
   projectilePrefab: {fileID: 1006, guid: cda71104ae3c17f68770960a0ccc16b9, type: 3}
-  muzzle: {fileID: 0}
+  muzzle: {fileID: 1001}
   targets:
     serializedVersion: 2
     m_Bits: 128

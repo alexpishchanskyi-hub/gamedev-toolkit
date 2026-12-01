@@ -60,6 +60,26 @@ Don't edit the generated `project/` or `solution/` folders by hand.
 
 ## Results
 
+**2026-12-01: without / minimal / with on the Unity, Unreal and Steam tasks #25 left out (#34).**
+Haiku, 5 runs per task and condition, 75 runs. [Table](published/2026-12-01-haiku-minimal-unity-unreal.md).
+
+| Solved | Without | Minimal | With |
+| --- | --- | --- | --- |
+| All 5 tasks | 22/25 | 24/25 | 25/25 |
+| Runs that ran a checker script | 0/25 | 14/25 | 13/25 |
+| Cost (25 runs) | $0.36 | $0.27 | $0.27 |
+
+- **Minimal matched the full skill again**, on tasks from two more engines. The one minimal
+  failure loaded no skill.
+- **`unity-release-exceptions` first scored 0/15, because of the task, not the agents.** The
+  generator had planted two more exceptions by mistake: an Archer weapon with no muzzle, and
+  an `AudioManager` with no `AudioSource`s. Every run fixed them and then failed the "only
+  the broken scripts changed" check. Every run also added defensive null checks to 3–10
+  unbroken scripts. The generator is fixed, and that check is now `report_only`: it's still
+  reported (0/15 passed) but doesn't decide `solved`. The health-bar check now also accepts
+  keeping the bar at the enemy's last known position. The table is rescored with both
+  changes, and so are the #20 runs below.
+
 **2026-12-01: without / minimal / with (#25), Haiku on the 2 Steam tasks, then more tasks and Sonnet.** 10 runs per task
 and condition, same Claude Code version, model, effort and budget as below, 60 runs. The
 `minimal` stub skills keep the names, descriptions and scripts, but their body only says to run
@@ -104,7 +124,7 @@ and budget as below. Before is `main` after #19; after changes only the `descrip
 
 | Haiku with skills | Before | After |
 | --- | --- | --- |
-| Solved, all 21 tasks | 59/63 | 60/63 |
+| Solved, all 21 tasks | 61/63 | 63/63 |
 | Runs that loaded a skill | 33/63 | **48/63** |
 | Runs that ran a checker script | 27/63 | 38/63 |
 | Cost (63 runs) | $0.49 | $0.47 |
@@ -113,9 +133,9 @@ and budget as below. Before is `main` after #19; after changes only the `descrip
   tasks where no run loaded a skill before, it went from 0/27 to 15/27. Those tasks describe
   routine work (port a script, add a string, rename a class), and the new descriptions start
   with that kind of work instead of a list of checks. No task was solved less often.
-- **Solved barely moves**, because Haiku with skills already solved 59/63. The one task it
-  still fails, `unity-release-exceptions`, fails because Haiku edits scripts that weren't
-  broken, with or without the skill.
+- **Solved barely moves**, because Haiku with skills already solved 61/63. These numbers are
+  rescored with #34's `unity-release-exceptions` checks. As first scored, they were 59/63 and
+  60/63, and that task failed every run on edits to scripts that weren't broken.
 
 **2026-12-01: Haiku rerun on the 2 Steam tasks, 10 runs per task and condition.** Same
 Claude Code version (2.1.332), model, effort and budget as the 2026-11-29 run below, 40 runs.
@@ -196,6 +216,59 @@ time as `agent_seconds`.
 tasks. Both conditions solved 12/12, and skills were loaded in 8 of 12 runs at about the same
 cost. Before that, one pilot was void: the runner left the Skill tool out of `--tools`, and it
 refused chained shell commands. Both are fixed, and the summary warns about refused commands.
+
+## What the skill bodies teach that no checker tests (#34)
+
+`minimal` matched the full skill in #25, but on tasks where the checker reports the whole bug.
+To find tasks where a body *could* matter, each body of a skill with a checker was split into
+what the checker already reports and what only the text teaches. The Blender skills (no eval
+tasks yet) and `game-repo-setup` (its script writes files, it doesn't check them) are left out.
+
+| Skill | Body words | Finding table | Body-only rules a file check could test | Body-only, no file check |
+| --- | --- | --- | --- | --- |
+| `unity-csharp` | 1767 | 365 | Renaming a serialized field without `[FormerlySerializedAs]`; `+=` in `OnEnable` with no `-=` in `OnDisable`; moving a Rigidbody through `transform.position`; `Lerp(a, b, 0.1f)` smoothing; statics not reset when Domain Reload is off; runtime state kept in a ScriptableObject; awaiting one `Awaitable` twice; Unity API used after `BackgroundThreadAsync` | Read the version, input setting and packages before writing; ask before changing files the user didn't mention; input and movement templates |
+| `steam-release-checklist` | 1159 | 340 | Don't delete files from the build folder (already scored by `steam-upload-prep`); Unreal patch packaging flags (`-patchpaddingalign`); test with `"Preview" "1"` first | Release timeline, artwork content rules, SteamCMD and Steam Guard, never log in or upload for the user |
+| `game-localization` | 1100 | 399 | Sentences built from translated pieces; `if n == 1` instead of the plural API; no context on ambiguous short strings; text in code constants; missing translations filled by machine without a fuzzy mark | Engine pipeline notes (Godot, Unity, Unreal) |
+| `unity-asmdef-graph` | 964 | 294 | Asmdef code using a class from `Assembly-CSharp` (the body says the checker can't see it); `defineConstraints` or `versionDefines` that turn an assembly off; keeping `autoReferenced: true`; never editing an asmdef's `.meta` | Tell the user everything recompiles; the test-assembly recipe |
+| `roblox-luau-lint` | 783 | 206 | The server not validating what a client sends (already scored by `roblox-shop-remote`); saving over player data after a failed load inside `pcall`; removing a `require(assetId)` without asking | Reading Studio-only code through MCP |
+| `unity-project-hygiene` | 551 | 156 | Never regenerate a `.meta` except for a duplicate GUID; on a duplicate, keep the GUID the other assets reference | Smart Merge setup, reimport warnings |
+| `godot-project-lint` | 444 | 110 | `path-case`: change the reference, don't rename the file (the message doesn't say so; scored by `godot-texture-case`); don't hand-edit `.tscn` paths for `stale-path`; convert a Godot 3 project with the converter, not by hand | |
+| `unreal-project-hygiene` | 379 | 178 | none: `raw-uobject-member` is checked | Rebuilding after "Modules are missing"; ask before deleting `Saved/` |
+
+Word counts are the body without the frontmatter. "Finding table" is the words in the table of
+finding codes.
+
+- **About 29% of the body words (2048 of 7147) are finding tables, which mostly repeat the
+  checker's own messages.** `duplicate-guid`, `setlive-default` and `stale-path` each print the
+  fix, so an agent that runs the checker reads it anyway. These tables are the first thing to cut.
+- **Most body-only rules are about code the agent writes, not files it checks.** Unity C#
+  and localization have the most. That's where the new tasks should come from.
+- **Some body-only text can't be cut, only moved.** The Steam timeline and artwork rules are
+  in the skill's `description`, so the skill promises them, but no eval can score them. They
+  can go in a file the body links to.
+- **Three existing tasks already score a body-only rule:** `roblox-shop-remote`,
+  `godot-texture-case` and `steam-upload-prep` (build folder untouched). Haiku solved the
+  first two without any skill on 2026-11-29, so they don't show the body is needed.
+
+Candidate tasks, most promising first. Each needs a test that the plugin's checker reports
+nothing about the hidden problem:
+
+1. **Assembly-CSharp reference from an asmdef** (`unity-asmdef-graph`). The user added their
+   first `.asmdef` and now gets "type or namespace could not be found". The fix gives the
+   class it uses its own asmdef; deleting the new asmdef or moving everything back fails.
+2. **Renaming a serialized field** (`unity-csharp`). "Rename `spd` to `moveSpeed`" in a
+   MonoBehaviour that prefabs set to non-default values. It passes with
+   `[FormerlySerializedAs("spd")]`, or with every prefab and scene updated to the new name.
+3. **Sentences built from pieces** (`game-localization`). "Show how many coins the player
+   has, in every language", in a Godot project with `en`/`de`/`pl` tables. It passes with
+   one key and a placeholder, and plurals through `tr_n` (Polish needs three forms). It fails
+   with `tr("You have") + str(n)` or `if n == 1`.
+4. **Saving over data after a failed load** (`roblox-luau-lint`). "Some players lose their
+   progress": `GetAsync` is inside `pcall`, but a failed load starts the session with
+   defaults, and the leave handler saves them. A generator bug planted the same mistake once
+   (above), and agents fixed it unprompted, so this one may be too easy.
+5. **Event subscribed in `OnEnable`, never removed** (`unity-csharp`). Damage applies twice
+   after a pooled enemy respawns. Probably well known, so a lower priority.
 
 ## Running
 
@@ -299,6 +372,11 @@ evals/tasks/<id>/
 | `csv_cell` | The CSV cell for `key` and `column` is exactly `value` (parsed, so quoting style doesn't matter) |
 | `steam_ships` | Some depot of the app scripts in `scripts` uploads every one of `files` (catches over-broad exclusions) |
 | `any_of` | At least one of the nested `checks` passes (a task with two correct fixes, such as new API or a project setting) |
+
+A top-level check with `"report_only": true` is still run and saved in `result.json`, and the
+summary says how many runs passed it, but it doesn't count toward `solved` or the score. Use it
+for things worth watching that shouldn't fail an otherwise correct fix, such as defensive edits
+to files that weren't broken (`unity-release-exceptions`).
 
 Then run `python evals/run_evals.py check`: the starting project must fail and the solution
 must pass. Add plausible **wrong** fixes to `tests/test_evals.py` when a check exists to catch
