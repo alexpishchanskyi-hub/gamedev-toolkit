@@ -150,8 +150,70 @@ def steam_shipped(project: Path, scripts: list[str]) -> set[Path]:
     return shipped
 
 
+def unity_assemblies(project: Path) -> tuple[dict[Path, dict], list[str]]:
+    """Each folder that holds an .asmdef or .asmref -> {name, refs, auto}, as Unity resolves them, plus problems.
+    refs are assembly names (GUID: references resolved through the .asmdef's .meta)."""
+    defs, refs_to, problems = {}, {}, []
+    by_guid = {}
+    for f in sorted(project.glob("Assets/**/*.asmdef")) + sorted(project.glob("Assets/**/*.asmref")):
+        try:
+            data = json.loads(read(f))
+        except ValueError as e:
+            problems.append(f"{f.relative_to(project).as_posix()}: {e}")
+            continue
+        if f.suffix == ".asmref":
+            refs_to[f.parent] = data.get("reference", "")
+            continue
+        defs[f.parent] = {"name": data.get("name", ""), "refs": data.get("references", []),
+                          "auto": data.get("autoReferenced", True)}
+        m = re.search(r"^guid:\s*(\w+)", read(f.with_name(f.name + ".meta")), re.M)
+        if m:
+            by_guid[m.group(1).lower()] = data.get("name", "")
+
+    def resolve(r: str) -> str:
+        return by_guid.get(r[5:].lower(), r) if r.startswith("GUID:") else r
+
+    for d in defs.values():
+        d["refs"] = {resolve(r) for r in d["refs"]}
+    named = {d["name"]: d for d in defs.values()}
+    for folder, target in refs_to.items():
+        if resolve(target) in named:
+            defs[folder] = named[resolve(target)]
+        else:
+            problems.append(f"{folder.relative_to(project).as_posix()}: .asmref to unknown {target}")
+    return defs, problems
+
+
+def assembly_of(project: Path, script: str, defs: dict[Path, dict]) -> dict:
+    p = project / script
+    for d in p.parents:
+        if d in defs:
+            return defs[d]
+        if d == project:
+            break
+    name = checker("asmdef").predefined_for(Path(script).relative_to("Assets").parts)
+    return {"name": name, "refs": set(), "auto": False, "predefined": True}
+
+
 def evaluate(check: dict, project: Path, original: Path) -> tuple[bool, str]:
     kind = check["type"]
+    if kind == "asmdef_sees":
+        # each [user, used] pair: the script `user` compiles in an assembly that can use the types in `used`
+        defs, problems = unity_assemblies(project)
+        blind = list(problems)
+        for user, used in check["pairs"]:
+            a, b = assembly_of(project, user, defs), assembly_of(project, used, defs)
+            if a["name"] == b["name"]:
+                continue
+            if b.get("predefined"):
+                ok = bool(a.get("predefined"))  # an .asmdef can't reference Assembly-CSharp
+            elif a.get("predefined"):
+                ok = b["auto"] is not False
+            else:
+                ok = b["name"] in a["refs"]
+            if not ok:
+                blind.append(f"{user} ({a['name']}) can't see {used} ({b['name']})")
+        return not blind, "; ".join(blind[:4])
     if kind == "no_findings":
         sev = set(check.get("severity", ["error"]))
         codes = check.get("codes")

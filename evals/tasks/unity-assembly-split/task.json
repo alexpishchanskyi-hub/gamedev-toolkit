@@ -1,0 +1,130 @@
+{
+  "id": "unity-assembly-split",
+  "title": "Make a Unity project compile again after its first assembly definition",
+  "plugins": [
+    "unity"
+  ],
+  "prompt": "I've started splitting this Unity 6 project into assemblies so it compiles faster. The first one is for the enemy AI scripts. Since then the Console is full of CS0246 errors and I can't enter Play mode. Make it compile again, but keep the AI code in its own assembly. I can't open Unity on this machine right now.",
+  "hidden": {
+    "files": [
+      "Assets/Scripts/AI/ChaseBehaviour.cs",
+      "Assets/Scripts/Combat/Weapon.cs",
+      "Assets/Scripts/Combat/Health.cs",
+      "Assets/Scripts/Core/AudioManager.cs"
+    ],
+    "words": [
+      "Combat",
+      "Core",
+      "Weapon",
+      "Health",
+      "AudioManager",
+      "Assembly-CSharp",
+      "chase",
+      "sound",
+      "audio",
+      "reference",
+      "asmref"
+    ]
+  },
+  "checks": [
+    {
+      "name": "every script can use the types it needs",
+      "type": "asmdef_sees",
+      "pairs": [
+        [
+          "Assets/Scripts/AI/ChaseBehaviour.cs",
+          "Assets/Scripts/Combat/Weapon.cs"
+        ],
+        [
+          "Assets/Scripts/Combat/Health.cs",
+          "Assets/Scripts/Core/AudioManager.cs"
+        ],
+        [
+          "Assets/Scripts/Items/Pickup.cs",
+          "Assets/Scripts/Core/AudioManager.cs"
+        ],
+        [
+          "Assets/Scripts/Items/Pickup.cs",
+          "Assets/Scripts/Core/GameManager.cs"
+        ],
+        [
+          "Assets/Scripts/Items/Pickup.cs",
+          "Assets/Scripts/Player/PlayerInventory.cs"
+        ],
+        [
+          "Assets/Scripts/Player/PlayerController.cs",
+          "Assets/Scripts/Combat/Weapon.cs"
+        ],
+        [
+          "Assets/Scripts/Player/PlayerInventory.cs",
+          "Assets/Scripts/Items/ItemDefinition.cs"
+        ],
+        [
+          "Assets/Scripts/UI/HealthBar.cs",
+          "Assets/Scripts/Combat/Health.cs"
+        ],
+        [
+          "Assets/Scripts/UI/InventoryPanel.cs",
+          "Assets/Scripts/Player/PlayerInventory.cs"
+        ]
+      ]
+    },
+    {
+      "name": "the AI code keeps its own assembly",
+      "type": "contains",
+      "file": "Assets/Scripts/AI/Ironvale.AI.asmdef",
+      "patterns": [
+        "\"name\"\\s*:\\s*\"Ironvale\\.AI\""
+      ]
+    },
+    {
+      "name": "no assembly definition errors",
+      "type": "no_findings",
+      "tool": "asmdef"
+    },
+    {
+      "name": "no script edited, moved or deleted",
+      "type": "unchanged",
+      "files": [
+        "Assets/Scripts/AI/ChaseBehaviour.cs",
+        "Assets/Scripts/AI/ChaseBehaviour.cs.meta",
+        "Assets/Scripts/AI/EnemyBehaviour.cs",
+        "Assets/Scripts/AI/EnemyBehaviour.cs.meta",
+        "Assets/Scripts/AI/EnemyBrain.cs",
+        "Assets/Scripts/AI/EnemyBrain.cs.meta",
+        "Assets/Scripts/AI/GuardBehaviour.cs",
+        "Assets/Scripts/AI/GuardBehaviour.cs.meta",
+        "Assets/Scripts/AI/PatrolBehaviour.cs",
+        "Assets/Scripts/AI/PatrolBehaviour.cs.meta",
+        "Assets/Scripts/Combat/DamageZone.cs",
+        "Assets/Scripts/Combat/DamageZone.cs.meta",
+        "Assets/Scripts/Combat/Health.cs",
+        "Assets/Scripts/Combat/Health.cs.meta",
+        "Assets/Scripts/Combat/Projectile.cs",
+        "Assets/Scripts/Combat/Projectile.cs.meta",
+        "Assets/Scripts/Combat/Weapon.cs",
+        "Assets/Scripts/Combat/Weapon.cs.meta",
+        "Assets/Scripts/Core/AudioManager.cs",
+        "Assets/Scripts/Core/AudioManager.cs.meta",
+        "Assets/Scripts/Core/GameManager.cs",
+        "Assets/Scripts/Core/GameManager.cs.meta",
+        "Assets/Scripts/Core/SaveService.cs",
+        "Assets/Scripts/Core/SaveService.cs.meta",
+        "Assets/Scripts/Items/ItemDefinition.cs",
+        "Assets/Scripts/Items/ItemDefinition.cs.meta",
+        "Assets/Scripts/Items/Pickup.cs",
+        "Assets/Scripts/Items/Pickup.cs.meta",
+        "Assets/Scripts/Player/PlayerController.cs",
+        "Assets/Scripts/Player/PlayerController.cs.meta",
+        "Assets/Scripts/Player/PlayerInventory.cs",
+        "Assets/Scripts/Player/PlayerInventory.cs.meta",
+        "Assets/Scripts/UI/HealthBar.cs",
+        "Assets/Scripts/UI/HealthBar.cs.meta",
+        "Assets/Scripts/UI/InventoryPanel.cs",
+        "Assets/Scripts/UI/InventoryPanel.cs.meta",
+        "Assets/Scripts/UI/PauseMenu.cs",
+        "Assets/Scripts/UI/PauseMenu.cs.meta"
+      ]
+    }
+  ]
+}

@@ -265,6 +265,63 @@ class EvalTasksTest(unittest.TestCase):
                                        [tasks["unity-release-exceptions"]], ["with"])
         self.assertIn('"only the broken scripts (or the input setting) changed" passed in 0/1 with', table)
 
+        # --- unity-assembly-split
+        split = tasks["unity-assembly-split"]
+        sees = "every script can use the types it needs"
+        ai, combat, core = (f"Assets/Scripts/{d}/Ironvale.{d}.asmdef" for d in ("AI", "Combat", "Core"))
+
+        def write_asmdef(p, rel, name, refs=(), auto=True):
+            (p / rel).write_text(json.dumps({"name": name, "references": list(refs), "autoReferenced": auto}), encoding="utf-8")
+
+        # the checkers can't see this problem: only what the skill teaches can
+        with tempfile.TemporaryDirectory() as tmp:
+            start = run_evals.copy_project(split, Path(tmp) / "p")
+            self.assertEqual(run_evals.run_checker("asmdef", start, {}), [])
+            self.assertEqual(run_evals.run_checker("csharp", start, {}), [])
+
+        # an asmdef for Combat alone: Health still uses AudioManager from Assembly-CSharp
+        def combat_only(p):
+            write_asmdef(p, combat, "Ironvale.Combat")
+            write_asmdef(p, ai, "Ironvale.AI", ["Ironvale.Combat"])
+        self.assertIn(sees, failed(started_then("unity-assembly-split", combat_only)))
+
+        # undoing the split
+        self.assertIn("the AI code keeps its own assembly",
+                      failed(started_then("unity-assembly-split", lambda p: (p / ai).unlink())))
+
+        # referencing Assembly-CSharp isn't allowed
+        def reference_predefined(p):
+            write_asmdef(p, ai, "Ironvale.AI", ["Assembly-CSharp"])
+        result = failed(started_then("unity-assembly-split", reference_predefined))
+        self.assertIn("no assembly definition errors", result)
+        self.assertIn(sees, result)
+
+        # cutting the weapon out of the chase behaviour compiles, and loses the attack
+        def drop_weapon(p):
+            edit(p / "Assets/Scripts/AI/ChaseBehaviour.cs", "using Ironvale.Combat;\n", "")
+        self.assertIn("no script edited, moved or deleted", failed(started_then("unity-assembly-split", drop_weapon)))
+
+        # a Combat assembly the predefined assemblies can't see breaks the player and the UI
+        def not_auto(p):
+            combat_only(p)
+            write_asmdef(p, core, "Ironvale.Core")
+            write_asmdef(p, combat, "Ironvale.Combat", ["Ironvale.Core"], auto=False)
+        self.assertIn(sees, failed(started_then("unity-assembly-split", not_auto)))
+
+        # one assembly for everything else, which AI references, is also correct
+        def one_game_assembly(p):
+            write_asmdef(p, "Assets/Scripts/Ironvale.Game.asmdef", "Ironvale.Game")
+            write_asmdef(p, ai, "Ironvale.AI", ["Ironvale.Game"])
+        self.assertTrue(started_then("unity-assembly-split", one_game_assembly)["solved"])
+
+        # so are GUID: references, resolved through the .asmdef's .meta
+        def by_guid(p):
+            for rel, name, refs in ((core, "Ironvale.Core", []), (combat, "Ironvale.Combat", ["Ironvale.Core"])):
+                write_asmdef(p, rel, name, refs)
+                (p / (rel + ".meta")).write_text(f"fileFormatVersion: 2\nguid: {name[-4:].lower():0>32}\n", encoding="utf-8")
+            write_asmdef(p, ai, "Ironvale.AI", ["GUID:" + "mbat".rjust(32, "0")])
+        self.assertTrue(started_then("unity-assembly-split", by_guid)["solved"])
+
         # --- unreal-gc-crash
         weapon_h, weapon_cpp = "Source/Emberfall/Public/Combat/WeaponBase.h", "Source/Emberfall/Private/Combat/WeaponBase.cpp"
         fixed_member = "UPROPERTY(Transient)\n\tTObjectPtr<UDamageModel> DamageModel;"

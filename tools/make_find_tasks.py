@@ -2233,6 +2233,74 @@ def make_unity_csharp() -> None:
     sol.write(task / "solution")
 
 
+# ================================================================ Unity assemblies: a new asmdef that uses Assembly-CSharp code
+
+ASM_AI = "Assets/Scripts/AI/Ironvale.AI.asmdef"
+ASM_COMBAT = "Assets/Scripts/Combat/Ironvale.Combat.asmdef"
+ASM_CORE = "Assets/Scripts/Core/Ironvale.Core.asmdef"
+ASMDEF_META = """fileFormatVersion: 2
+guid: {guid}
+AssemblyDefinitionImporter:
+  externalObjects: {{}}
+  userData:
+  assetBundleName:
+  assetBundleVariant:
+"""
+# Health plays a hurt sound through AudioManager, so Combat needs Core: an asmdef for Combat alone
+# still doesn't compile, and no checker can tell (asmdef_graph doesn't read types).
+ASM_HEALTH_HURT = (
+    ("using UnityEngine.Events;\n", "using UnityEngine.Events;\nusing Ironvale.Core;\n"),
+    ("[SerializeField] private UnityEvent onDeath = new UnityEvent();\n",
+     "[SerializeField] private UnityEvent onDeath = new UnityEvent();\n"
+     "        [SerializeField] private AudioClip hurtSound;\n"),
+    ("Changed?.Invoke(Current, maxHealth);\n            if (Current == 0)",
+     "Changed?.Invoke(Current, maxHealth);\n"
+     "            if (AudioManager.Instance != null) AudioManager.Instance.PlaySfx(hurtSound);\n"
+     "            if (Current == 0)"),
+)
+
+
+def asmdef(name: str, references: list[str]) -> str:
+    refs = ",\n".join(f'        "{r}"' for r in references)
+    return ("{\n"
+            f'    "name": "{name}",\n'
+            f'    "rootNamespace": "{name}",\n'
+            '    "references": [' + (f"\n{refs}\n    " if references else "") + "],\n"
+            '    "includePlatforms": [],\n    "excludePlatforms": [],\n    "allowUnsafeCode": false,\n'
+            '    "overrideReferences": false,\n    "precompiledReferences": [],\n    "autoReferenced": true,\n'
+            '    "defineConstraints": [],\n    "versionDefines": [],\n    "noEngineReferences": false\n}\n')
+
+
+def unity_assembly_project(fixed: bool) -> Tree:
+    """The unity-references-broke project (without its duplicate GUID) where someone added a first asmdef, for the
+    AI folder. ChaseBehaviour uses Combat's Weapon, which is still in Assembly-CSharp, and asmdef code can't see that."""
+    t = unity_project(duplicate=False)
+    health = "Assets/Scripts/Combat/Health.cs"
+    code = t.files[health].decode("utf-8")
+    for old, new in ASM_HEALTH_HURT:
+        assert code.count(old) == 1, old
+        code = code.replace(old, new)
+    t.files[health] = code.encode("utf-8")
+    t.add(ASM_AI, asmdef("Ironvale.AI", ["Ironvale.Combat"] if fixed else []))
+    t.add(ASM_AI + ".meta", ASMDEF_META.format(guid=guid("unity:" + ASM_AI)))
+    if fixed:
+        t.add(ASM_COMBAT, asmdef("Ironvale.Combat", ["Ironvale.Core"]))
+        t.add(ASM_CORE, asmdef("Ironvale.Core", []))
+        for p in (ASM_COMBAT, ASM_CORE):
+            t.add(p + ".meta", ASMDEF_META.format(guid=guid("unity:" + p)))
+    return t
+
+
+def make_unity_assemblies() -> None:
+    task = TASKS / "unity-assembly-split"
+    unity_assembly_project(fixed=False).write(task / "project")
+    fixed = unity_assembly_project(fixed=True)
+    sol = Tree()
+    for rel in (ASM_AI, ASM_COMBAT, ASM_COMBAT + ".meta", ASM_CORE, ASM_CORE + ".meta"):
+        sol.files[rel] = fixed.files[rel]
+    sol.write(task / "solution")
+
+
 # ================================================================ Unreal: one UObject the garbage collector frees
 
 UE_MOD = "Emberfall"
@@ -5382,6 +5450,7 @@ MAKERS = {
     "godot-export-check": make_godot,
     "unity-references-broke": make_unity,
     "unity-release-exceptions": make_unity_csharp,
+    "unity-assembly-split": make_unity_assemblies,
     "roblox-publish-review": make_roblox,
     "unreal-gc-crash": make_unreal,
     "loc-playtest-strings": make_loc,
