@@ -242,6 +242,29 @@ class EvalTasksTest(unittest.TestCase):
             edit(p / bar, "if (target != null)", "if (target)")
         self.assertTrue(solved_then("unity-release-exceptions", implicit_bool)["solved"])
 
+        # holding the last known position once the enemy is gone still follows it while it lives
+        follow_line = "if (target != null) transform.position = target.position + offset;"
+        def keep_last_position(p):
+            edit(p / bar, follow_line, "if (target != null) lastSeen = target.position;\n"
+                                       "            transform.position = lastSeen + offset;")
+        self.assertTrue(solved_then("unity-release-exceptions", keep_last_position)["solved"])
+
+        # but a position that's never updated from the target doesn't follow it
+        def frozen_position(p):
+            edit(p / bar, follow_line, "transform.position = lastSeen + offset;")
+        self.assertIn("the health bar still follows its enemy", failed(solved_then("unity-release-exceptions", frozen_position)))
+
+        # extra defensive edits elsewhere are reported, but don't fail the run (report_only, #34)
+        def harden_audio(p):
+            edit(p / "Assets/Scripts/Core/AudioManager.cs", "if (clip != null)", "if (clip != null && sfxSource != null)")
+        hardened = solved_then("unity-release-exceptions", harden_audio)
+        self.assertTrue(hardened["solved"])
+        self.assertEqual(hardened["score"], 1.0)
+        self.assertIn("only the broken scripts (or the input setting) changed", failed(hardened))
+        _, table = run_evals.summarize([{"task": "unity-release-exceptions", "condition": "with", **hardened}],
+                                       [tasks["unity-release-exceptions"]], ["with"])
+        self.assertIn('"only the broken scripts (or the input setting) changed" passed in 0/1 with', table)
+
         # --- unreal-gc-crash
         weapon_h, weapon_cpp = "Source/Emberfall/Public/Combat/WeaponBase.h", "Source/Emberfall/Private/Combat/WeaponBase.cpp"
         fixed_member = "UPROPERTY(Transient)\n\tTObjectPtr<UDamageModel> DamageModel;"

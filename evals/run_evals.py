@@ -238,9 +238,12 @@ def score(task: dict, project: Path) -> dict:
             ok, detail = evaluate(c, project, original)
         except Exception as e:  # a broken project must not crash the whole eval
             ok, detail = False, f"{type(e).__name__}: {e}"
-        results.append({"name": c.get("name", c["type"]), "passed": ok, "detail": detail})
-    passed = sum(r["passed"] for r in results)
-    return {"solved": passed == len(results), "score": round(passed / len(results), 3), "checks": results}
+        results.append({"name": c.get("name", c["type"]), "passed": ok, "detail": detail,
+                        **({"report_only": True} if c.get("report_only") else {})})
+    # report_only checks are recorded and summarized, but don't decide solved or the score
+    gating = [r for r in results if not r.get("report_only")]
+    passed = sum(r["passed"] for r in gating)
+    return {"solved": passed == len(gating), "score": round(passed / len(gating), 3), "checks": results}
 
 
 # ---------------------------------------------------------------- check (no agent)
@@ -481,6 +484,18 @@ def summarize(results: list[dict], tasks: list[dict], conditions: list[str]) -> 
     lines.append("| **Total** | " + " | ".join(
         f"**{totals[c]['solved']}/{totals[c]['runs']}** ({totals[c]['score']:.0%})" for c in conditions) + " |")
     lines.append("")
+    reported: dict[tuple[str, str], dict[str, list[int]]] = {}  # (task, check) -> condition -> [passed, runs]
+    for r in results:
+        for chk in r.get("checks", []):
+            if chk.get("report_only"):
+                count = reported.setdefault((r["task"], chk["name"]), {}).setdefault(r["condition"], [0, 0])
+                count[0] += chk["passed"]
+                count[1] += 1
+    for (task, name), by_cond in reported.items():
+        lines.append(f"- report only, not counted in solved: `{task}`, \"{name}\" passed in " + ", ".join(
+            f"{by_cond[c][0]}/{by_cond[c][1]} {c}" for c in conditions if c in by_cond))
+    if reported:
+        lines.append("")
     for c in conditions:
         t = totals[c]
         lines.append(f"- {c} skills: a skill was loaded in {t['skill_runs']}/{t['runs']} runs, a checker script ran in "

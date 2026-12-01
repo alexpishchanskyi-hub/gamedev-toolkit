@@ -65,18 +65,20 @@ Haiku, 5 runs per task and condition, 75 runs. [Table](published/2026-12-01-haik
 
 | Solved | Without | Minimal | With |
 | --- | --- | --- | --- |
-| `steam-linux-depot`, `unity-player-build`, `unity-rename-script`, `unreal-gc-crash` | 17/20 | 20/20 | 20/20 |
-| `unity-release-exceptions` (void, see below) | 0/5 | 0/5 | 0/5 |
-| Runs that ran a checker script, all 5 tasks | 0/25 | 14/25 | 13/25 |
+| All 5 tasks | 22/25 | 24/25 | 25/25 |
+| Runs that ran a checker script | 0/25 | 14/25 | 13/25 |
 | Cost (25 runs) | $0.36 | $0.27 | $0.27 |
 
-- **Minimal matched the full skill again**, on tasks from two more engines.
-- **`unity-release-exceptions` is void.** The generator had planted two more exceptions by
-  mistake: an Archer weapon with no muzzle, and an `AudioManager` with no `AudioSource`s.
-  Every run fixed them and then failed the "only the broken scripts changed" check. Both are
-  fixed now. Every run also added defensive null checks to 3–10 unbroken scripts, so a
-  rerun would probably fail that check anyway. It needs a decision on what the check should
-  allow.
+- **Minimal matched the full skill again**, on tasks from two more engines. The one minimal
+  failure loaded no skill.
+- **`unity-release-exceptions` first scored 0/15, because of the task, not the agents.** The
+  generator had planted two more exceptions by mistake: an Archer weapon with no muzzle, and
+  an `AudioManager` with no `AudioSource`s. Every run fixed them and then failed the "only
+  the broken scripts changed" check. Every run also added defensive null checks to 3–10
+  unbroken scripts. The generator is fixed, and that check is now `report_only`: it's still
+  reported (0/15 passed) but doesn't decide `solved`. The health-bar check now also accepts
+  keeping the bar at the enemy's last known position. The table is rescored with both
+  changes, and so are the #20 runs below.
 
 **2026-12-01: without / minimal / with (#25), Haiku on the 2 Steam tasks, then more tasks and Sonnet.** 10 runs per task
 and condition, same Claude Code version, model, effort and budget as below, 60 runs. The
@@ -122,7 +124,7 @@ and budget as below. Before is `main` after #19; after changes only the `descrip
 
 | Haiku with skills | Before | After |
 | --- | --- | --- |
-| Solved, all 21 tasks | 59/63 | 60/63 |
+| Solved, all 21 tasks | 61/63 | 63/63 |
 | Runs that loaded a skill | 33/63 | **48/63** |
 | Runs that ran a checker script | 27/63 | 38/63 |
 | Cost (63 runs) | $0.49 | $0.47 |
@@ -131,9 +133,9 @@ and budget as below. Before is `main` after #19; after changes only the `descrip
   tasks where no run loaded a skill before, it went from 0/27 to 15/27. Those tasks describe
   routine work (port a script, add a string, rename a class), and the new descriptions start
   with that kind of work instead of a list of checks. No task was solved less often.
-- **Solved barely moves**, because Haiku with skills already solved 59/63. The one task it
-  still fails, `unity-release-exceptions`, fails because Haiku edits scripts that weren't
-  broken, with or without the skill.
+- **Solved barely moves**, because Haiku with skills already solved 61/63. These numbers are
+  rescored with #34's `unity-release-exceptions` checks. As first scored, they were 59/63 and
+  60/63, and that task failed every run on edits to scripts that weren't broken.
 
 **2026-12-01: Haiku rerun on the 2 Steam tasks, 10 runs per task and condition.** Same
 Claude Code version (2.1.332), model, effort and budget as the 2026-11-29 run below, 40 runs.
@@ -370,6 +372,11 @@ evals/tasks/<id>/
 | `csv_cell` | The CSV cell for `key` and `column` is exactly `value` (parsed, so quoting style doesn't matter) |
 | `steam_ships` | Some depot of the app scripts in `scripts` uploads every one of `files` (catches over-broad exclusions) |
 | `any_of` | At least one of the nested `checks` passes (a task with two correct fixes, such as new API or a project setting) |
+
+A top-level check with `"report_only": true` is still run and saved in `result.json`, and the
+summary says how many runs passed it, but it doesn't count toward `solved` or the score. Use it
+for things worth watching that shouldn't fail an otherwise correct fix, such as defensive edits
+to files that weren't broken (`unity-release-exceptions`).
 
 Then run `python evals/run_evals.py check`: the starting project must fail and the solution
 must pass. Add plausible **wrong** fixes to `tests/test_evals.py` when a check exists to catch

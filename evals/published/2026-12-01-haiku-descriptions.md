@@ -24,12 +24,12 @@ Each cell is before → after, out of 3 runs.
 | `steam-upload-prep` | 3 → 3 | 3 → 3 | 3 → 3 | `steam-release-checklist` |
 | `unity-player-build` | 3 → 3 | **0 → 2** | 0 → 2 | `unity-asmdef-graph` |
 | `unity-references-broke` | 3 → 3 | 1 → 0 | 1 → 0 | none |
-| `unity-release-exceptions` | 0 → 0 | **0 → 1** | 0 → 1 | `unity-csharp` |
+| `unity-release-exceptions` | 2 → 3 | **0 → 1** | 0 → 1 | `unity-csharp` |
 | `unity-rename-script` | 3 → 3 | **0 → 2** | 0 → 2 | `unity-project-hygiene` |
 | `unreal-dangling-pointer` | 3 → 3 | 0 → 0 | 0 → 0 | none |
 | `unreal-gc-crash` | 3 → 3 | **0 → 2** | 0 → 0 | `unreal-cpp-gameplay` |
 | `unreal-repo-setup` | 3 → 3 | 3 → 3 | 3 → 3 | `game-repo-setup`, `unreal-project-hygiene` |
-| **Total (63 runs)** | **59 → 60** | **33 → 48** | **27 → 38** | |
+| **Total (63 runs)** | **61 → 63** | **33 → 48** | **27 → 38** | |
 
 - before: a skill was loaded in 33/63 runs, a checker script ran in 27/63, cost $0.49
 - after: a skill was loaded in 48/63 runs, a checker script ran in 38/63, cost $0.47
@@ -49,8 +49,10 @@ Fisher's exact test, two-sided: p = 0.009 for "loaded a skill" (33/63 → 48/63)
   `unity-player-build` error message word for word, and the new one doesn't.
 - **Still not loading:** `unreal-dangling-pointer` (0/3; the prompt names the header to fix)
   and `unity-references-broke` (1/3 → 0/3; solved 3/3 both times).
-- **`unity-release-exceptions` still fails 3/3**, every time on "only the broken scripts
-  changed": Haiku edits scripts that aren't broken. Loading the skill doesn't change that.
+- **`unity-release-exceptions`, rescored in #34: 2 → 3.** As first scored it failed 3/3 both
+  times, every time on "only the broken scripts changed": Haiku edits scripts that aren't
+  broken. That check is now report-only (0/3 passed both times), and the health-bar check
+  also accepts the last-known-position fix. The `solved` column uses the rescored numbers.
 - **Compared with 2026-11-29** (22/51 loaded, 16/51 ran a checker): the same 17 tasks went to
   27/51 and 21/51 on `main` after #19, then 39/51 and 31/51 after this change. #19 fixed
   where scripts are run from, not whether a skill loads, so most of the first step is
