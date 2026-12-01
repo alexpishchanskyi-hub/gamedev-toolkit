@@ -167,6 +167,7 @@ python evals/run_evals.py list
 python evals/run_evals.py check                         # free: verifies every task's scoring
 python evals/run_evals.py run --model sonnet --runs 3   # both conditions, all tasks
 python evals/run_evals.py run --tasks roblox-shop-remote --conditions with --runs 1
+python evals/run_evals.py run --tasks steam-upload-prep steam-patch-upload --conditions without minimal with --runs 3
 python evals/run_evals.py rescore evals/results/<timestamp>  # free: re-score saved runs with the current checks
 ```
 
@@ -187,6 +188,25 @@ If a check turns out to be wrong after a run, fix it and use `rescore` instead o
 the runs again. It scores each saved project with the current checks, re-reads the agent's
 output and rewrites the summary, which then says when it was rescored.
 
+### The minimal condition
+
+`--conditions minimal` asks whether a skill helps through what it teaches or only because the
+agent runs the checker before it says it's done. The two always happen together in the
+`with` runs, so those can't tell them apart (#25).
+
+In the minimal condition the agent gets a stub of each plugin, generated for every run from
+the real one. Each skill keeps its frontmatter (so the same name and description) and its
+`scripts/` folder, and its body is replaced by a few lines that say to run the script before
+finishing, with its `${CLAUDE_SKILL_DIR}` path, and to use `--help` for the arguments. There is
+no checklist and no rules. A skill without a script keeps its description and says it has none.
+To read what the agent gets:
+
+```bash
+python evals/run_evals.py minimal-skills core /tmp/core-minimal
+```
+
+If `minimal` solves about as often as `with`, the skill bodies can be much shorter.
+
 ### Isolation
 
 The agent runs headless (`claude -p`) in a fresh copy of the project in the system temp
@@ -199,7 +219,8 @@ folder, outside this repo, so it can't find the toolkit's skills on disk. The ru
   without it the agent sees the skills listed but can't open them;
 - `--allowedTools Bash`: any shell command. Agents chain commands (`cd dir && mv a b`), which
   narrower per-command rules refuse, and the skills' checkers are Python scripts anyway;
-- `--plugin-dir plugins/<name>` only in the **with** condition;
+- `--plugin-dir plugins/<name>` only in the **with** condition, and the generated stub
+  plugin's folder in the **minimal** condition;
 - `--no-session-persistence` and `--max-budget-usd`.
 
 The agent can run any shell command, starting in that folder. Only run agents you trust, or
@@ -216,7 +237,7 @@ python evals/run_evals.py run --agent-cmd '["my-agent", "exec", "{prompt}"]' --s
 ```
 
 `{prompt}` is replaced with the task prompt. `{plugin_dirs}` expands to the plugin folders in
-the "with" condition, or to nothing in the "without" condition. `--skills-into` copies the
+the "with" and "minimal" conditions, or to nothing in the "without" condition. `--skills-into` copies the
 skill folders into the project instead, for agents that read project-level skills.
 
 ## Adding a task

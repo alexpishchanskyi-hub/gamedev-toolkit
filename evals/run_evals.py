@@ -2,8 +2,8 @@
 """Measure whether the gamedev-toolkit skills help an AI coding agent.
 
 Each task in evals/tasks/<id>/ is a small broken game project plus a prompt. The runner gives
-the same prompt to an agent twice, with and without the task's plugins, and scores the
-result with the repo's own checkers (godot_lint, asmdef_graph, luau_lint, ...) and a few file
+the same prompt to an agent with and without the task's plugins (and, with --conditions
+minimal, with stub skills that only say to run the checker) and scores the result with the repo's own checkers (godot_lint, asmdef_graph, luau_lint, ...) and a few file
 checks. Every task also ships a known-good solution, so `check` proves the scoring works
 without running any agent.
 
@@ -11,6 +11,8 @@ without running any agent.
   python evals/run_evals.py check                       # free: solutions pass, starting projects fail
   python evals/run_evals.py run --runs 3 --model sonnet  # costs API usage or plan limits
   python evals/run_evals.py run --tasks godot-port-player roblox-shop-remote --conditions with
+  python evals/run_evals.py run --tasks steam-upload-prep --conditions without minimal with
+  python evals/run_evals.py minimal-skills core /tmp/stub  # write the stub plugin to read it
 
 `run` defaults to Claude Code in headless mode, isolated from your own settings, plugins and
 MCP servers. The agent can edit files in a temporary copy of the project and run Python
@@ -263,6 +265,48 @@ def check_tasks(tasks: list[dict]) -> list[str]:
     return problems
 
 
+# ---------------------------------------------------------------- minimal skills (#25)
+
+MINIMAL_BODY = """
+# {title}
+
+Before you say you're done, run this skill's script on the project and fix what it reports:
+
+{commands}
+
+`${{CLAUDE_SKILL_DIR}}` is this skill's folder. If the variable was not filled in, use the base
+directory shown when the skill loaded. Run the script with `--help` to see its arguments.
+"""
+MINIMAL_BODY_NO_SCRIPT = """
+# {title}
+
+This skill has no script. Do the task as you normally would.
+"""
+
+
+def make_minimal_plugin(src: Path, dest: Path) -> Path:
+    """A copy of plugin `src` whose skills keep their frontmatter (name, description) and scripts,
+    but whose body only says to run the script before finishing: no checklist, no rules.
+    It tells whether the skills help through what they teach or only through the checker run."""
+    shutil.copytree(src / ".claude-plugin", dest / ".claude-plugin")
+    for skill in sorted((src / "skills").iterdir()):
+        text = (skill / "SKILL.md").read_text(encoding="utf-8")
+        m = re.match(r"---\n.*?\n---\n", text, re.S)
+        if not m:
+            raise ValueError(f"{skill / 'SKILL.md'}: no frontmatter")
+        out = dest / "skills" / skill.name
+        out.mkdir(parents=True)
+        scripts = sorted((skill / "scripts").glob("*.py")) if (skill / "scripts").is_dir() else []
+        if scripts:
+            shutil.copytree(skill / "scripts", out / "scripts", ignore=shutil.ignore_patterns("__pycache__"))
+            commands = "\n".join(f'    python "${{CLAUDE_SKILL_DIR}}/scripts/{s.name}"' for s in scripts)
+            body = MINIMAL_BODY.format(title=skill.name, commands=commands)
+        else:
+            body = MINIMAL_BODY_NO_SCRIPT.format(title=skill.name)
+        (out / "SKILL.md").write_text(m.group(0) + body, encoding="utf-8", newline="\n")
+    return dest
+
+
 # ---------------------------------------------------------------- run (agent)
 
 def claude_command(prompt: str, plugin_dirs: list[Path], model: str | None, budget: float | None,
@@ -355,8 +399,13 @@ def run_one(task: dict, condition: str, n: int, out: Path, a) -> dict:
     # toolkit's own skills in a parent folder. The finished project is copied back afterwards.
     scratch = Path(tempfile.mkdtemp(prefix=f"gdt-eval-{task['id']}-{condition}-"))
     project = copy_project(task, scratch / "project")
-    plugin_dirs = [ROOT / "plugins" / p for p in task["plugins"]] if condition == "with" else []
-    if a.skills_into and condition == "with":
+    if condition == "with":
+        plugin_dirs = [ROOT / "plugins" / p for p in task["plugins"]]
+    elif condition == "minimal":  # generated per run, outside the project, never hand-maintained
+        plugin_dirs = [make_minimal_plugin(ROOT / "plugins" / p, scratch / "minimal-plugins" / p) for p in task["plugins"]]
+    else:
+        plugin_dirs = []
+    if a.skills_into and plugin_dirs:
         for pd in plugin_dirs:
             for skill in sorted((pd / "skills").iterdir()):
                 shutil.copytree(skill, project / a.skills_into / skill.name)
@@ -451,7 +500,9 @@ def main(argv=None) -> int:
     pc.add_argument("--tasks", nargs="*")
     pr = sub.add_parser("run", help="run an agent on the tasks (costs API usage)")
     pr.add_argument("--tasks", nargs="*", help="task ids (default: all)")
-    pr.add_argument("--conditions", nargs="+", default=["without", "with"], choices=["without", "with"])
+    pr.add_argument("--conditions", nargs="+", default=["without", "with"], choices=["without", "minimal", "with"],
+                    help="without: no plugins; minimal: stub skills with the same names and descriptions "
+                         "whose body only says to run the checker; with: the real plugins")
     pr.add_argument("--runs", type=int, default=1, help="runs per task and condition")
     pr.add_argument("--model", help="model for Claude Code, e.g. sonnet or opus")
     pr.add_argument("--effort", choices=["low", "medium", "high", "xhigh", "max"])
@@ -459,10 +510,13 @@ def main(argv=None) -> int:
     pr.add_argument("--timeout", type=int, default=900, help="seconds per agent run")
     pr.add_argument("--jobs", type=int, default=1, help="agent runs in parallel")
     pr.add_argument("--agent-cmd", help='JSON list for another agent, e.g. \'["mycli","exec","{prompt}"]\'; '
-                                        '"{plugin_dirs}" expands to the plugin folders in the "with" condition')
+                                        '"{plugin_dirs}" expands to the plugin folders in the "with" and "minimal" conditions')
     pr.add_argument("--skills-into", help="copy the skill folders into this project-relative folder instead of "
                                           "passing plugin dirs, e.g. .claude/skills or .agents/skills")
     pr.add_argument("--out", help="results folder (default: evals/results/<timestamp>)")
+    pm = sub.add_parser("minimal-skills", help="write the stub plugin the minimal condition uses, to read it")
+    pm.add_argument("plugin", help="plugin name, e.g. core")
+    pm.add_argument("dest", help="folder to write it to (must not exist)")
     ps = sub.add_parser("rescore", help="score a results folder again with the current checks (no agent)")
     ps.add_argument("results", help="a folder written by run, e.g. evals/results/<timestamp>")
     a = ap.parse_args(argv)
@@ -470,6 +524,9 @@ def main(argv=None) -> int:
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(errors="backslashreplace")
 
+    if a.cmd == "minimal-skills":
+        print(make_minimal_plugin(ROOT / "plugins" / a.plugin, Path(a.dest)))
+        return 0
     if a.cmd == "rescore":
         print(rescore(Path(a.results)))
         return 0
