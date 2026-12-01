@@ -60,6 +60,24 @@ Don't edit the generated `project/` or `solution/` folders by hand.
 
 ## Results
 
+**2026-12-01: without / minimal / with on the Unity, Unreal and Steam tasks #25 left out (#34).**
+Haiku, 5 runs per task and condition, 75 runs. [Table](published/2026-12-01-haiku-minimal-unity-unreal.md).
+
+| Solved | Without | Minimal | With |
+| --- | --- | --- | --- |
+| `steam-linux-depot`, `unity-player-build`, `unity-rename-script`, `unreal-gc-crash` | 17/20 | 20/20 | 20/20 |
+| `unity-release-exceptions` (void, see below) | 0/5 | 0/5 | 0/5 |
+| Runs that ran a checker script, all 5 tasks | 0/25 | 14/25 | 13/25 |
+| Cost (25 runs) | $0.36 | $0.27 | $0.27 |
+
+- **Minimal matched the full skill again**, on tasks from two more engines.
+- **`unity-release-exceptions` is void.** The generator had planted two more exceptions by
+  mistake: an Archer weapon with no muzzle, and an `AudioManager` with no `AudioSource`s.
+  Every run fixed them and then failed the "only the broken scripts changed" check. Both are
+  fixed now. Every run also added defensive null checks to 3–10 unbroken scripts, so a
+  rerun would probably fail that check anyway. It needs a decision on what the check should
+  allow.
+
 **2026-12-01: without / minimal / with (#25), Haiku on the 2 Steam tasks, then more tasks and Sonnet.** 10 runs per task
 and condition, same Claude Code version, model, effort and budget as below, 60 runs. The
 `minimal` stub skills keep the names, descriptions and scripts, but their body only says to run
