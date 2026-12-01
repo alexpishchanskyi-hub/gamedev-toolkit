@@ -52,11 +52,20 @@ All notable changes to this project are documented here. Versions follow
   problem no checker reports. Scored by a new `asmdef_sees` check type, which works out each
   script's assembly and references, and can take its script pairs from the project's code.
 
+### Changed
+- The bodies of the 8 skills with a checker (`steam-release-checklist`, `game-localization`,
+  `unity-csharp`, `unity-asmdef-graph`, `roblox-luau-lint`, `unity-project-hygiene`,
+  `godot-project-lint`, `unreal-project-hygiene`) are about half as long (7,147 → 3,367 words).
+  They keep running the checker, the fixes its messages leave out and the rules no checker
+  tests. Finding-code tables are gone, and reference material moved to `references/` files
+  the body links to. Haiku solved 107/110 eval runs with them against 106/110 before, at 7%
+  lower cost (#34).
+
 ### Fixed
 - Evals: the generated Unity project had two exceptions nobody planted, an Archer weapon with
   no `muzzle` and an `AudioManager` with no `AudioSource`s. `unity-release-exceptions` now
-  also accepts a health bar that holds the enemy's last known position. Its published runs
-  and the #20 runs are rescored.
+  also accepts any health bar that follows `target.position` behind a Unity null check. Its
+  published runs and the #20 runs are rescored.
 
 ## [0.4.0] - 2026-11-29
 

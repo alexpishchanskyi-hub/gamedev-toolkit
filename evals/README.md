@@ -68,6 +68,23 @@ Don't edit the generated `project/` or `solution/` folders by hand.
 
 ## Results
 
+**2026-12-01: old against shortened skill bodies, all 22 tasks (#34).** Haiku, "with" condition,
+5 runs per task and version, 220 runs, both versions at the same time.
+[Table](published/2026-12-01-haiku-shorter-skills.md).
+
+| Haiku with skills | Old bodies | Shortened bodies |
+| --- | --- | --- |
+| Words in the 8 checker skills' bodies | 7,147 | 3,367 |
+| Solved, all 22 tasks | 106/110 | 107/110 |
+| Runs that loaded a skill / ran a checker | 83 / 67 | 83 / 66 |
+| Cost (110 runs) | $0.87 | $0.81 |
+
+- **Half the text, same results.** No task lost more than one run, and cost fell 7%. The bodies
+  now keep how to run the checker, the fixes its messages leave out, and the rules no checker
+  tests. Finding-code tables are gone, and reference material moved to `references/` files.
+- **The failures don't depend on the body.** All five `roblox-publish-review` failures (3 old,
+  2 new) edited scripts that weren't broken, as in every earlier run.
+
 **2026-12-01: `unity-assembly-split`, the first task no checker can see (#34).** Haiku, 5 runs
 per condition, 15 runs. [Table](published/2026-12-01-haiku-assembly-split.md).
 
