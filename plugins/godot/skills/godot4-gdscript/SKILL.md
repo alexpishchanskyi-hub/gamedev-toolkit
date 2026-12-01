@@ -1,6 +1,6 @@
 ---
 name: godot4-gdscript
-description: Writes idiomatic, typed Godot 4 GDScript and avoids the Godot 3 patterns that AI models and old tutorials still produce. Covers static typing, @export/@onready, signals with callables, await, scene composition, autoloads, resources, input actions, CharacterBody2D/3D movement, and a Godot 3 to 4 migration table. Use whenever writing or reviewing GDScript, creating Godot scenes or nodes in code, or when Godot reports parse errors such as "Unexpected identifier", "Function yield not found" or "Identifier not declared".
+description: Use for any task that writes, edits, ports or reviews GDScript in a Godot 4 project, even a one-line fix, and for scripts that came from Godot 3, old tutorials or another AI. Gives typed, idiomatic Godot 4 code and a Godot 3 to 4 migration table - @export/@onready, signals with callables, await instead of yield, CharacterBody2D/3D movement, scene composition, autoloads, resources and input actions. Also use when Godot reports "Unexpected identifier", "Function yield not found" or "Identifier not declared".
 license: MIT
 metadata:
   author: gamedev-toolkit

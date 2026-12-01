@@ -1,6 +1,6 @@
 ---
 name: roblox-luau
-description: Writes idiomatic, modern Roblox Luau - where code runs (Script, LocalScript, ModuleScript, RunContext and which container), the client/server split and validating RemoteEvent arguments on the server, the task library instead of wait/spawn/delay, workspace:Raycast and OverlapParams queries, mover constraints instead of body movers, Animator:LoadAnimation, data stores with pcall, UpdateAsync and BindToClose, typed Luau with --!strict, and a Rojo project layout. Use when writing or reviewing Roblox game code, setting up a Rojo project, building remotes or a shop, saving player data, or replacing deprecated Roblox APIs in old or AI-generated code.
+description: Use for any task that writes, fixes, moves or reviews Roblox Luau - placing scripts so they run, building remotes or a shop, saving player data, setting up a Rojo project, or replacing deprecated APIs in old or AI-generated code. Explains where code runs (Script, LocalScript, ModuleScript, RunContext, which container, and how Rojo maps .server.luau and .client.luau files), the client/server split and validating RemoteEvent arguments on the server, the task library instead of wait/spawn/delay, workspace:Raycast and OverlapParams, mover constraints, Animator:LoadAnimation, data stores with pcall, UpdateAsync and BindToClose, and typed Luau with --!strict.
 license: MIT
 metadata:
   author: gamedev-toolkit

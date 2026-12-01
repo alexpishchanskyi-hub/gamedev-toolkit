@@ -60,6 +60,26 @@ Don't edit the generated `project/` or `solution/` folders by hand.
 
 ## Results
 
+**2026-12-01: Haiku with skills, before and after rewriting 10 skill descriptions (#20).**
+All 21 tasks, 3 runs each, "with" condition only, same Claude Code version, model, effort
+and budget as below. Before is `main` after #19; after changes only the `description`s.
+[Table](published/2026-12-01-haiku-descriptions.md).
+
+| Haiku with skills | Before | After |
+| --- | --- | --- |
+| Solved, all 21 tasks | 59/63 | 60/63 |
+| Runs that loaded a skill | 33/63 | **48/63** |
+| Runs that ran a checker script | 27/63 | 38/63 |
+| Cost (63 runs) | $0.49 | $0.47 |
+
+- **Haiku loads skills much more often** (Fisher's exact test, two-sided, p = 0.009). On the 9
+  tasks where no run loaded a skill before, it went from 0/27 to 15/27. Those tasks describe
+  routine work (port a script, add a string, rename a class), and the new descriptions start
+  with that kind of work instead of a list of checks. No task was solved less often.
+- **Solved barely moves**, because Haiku with skills already solved 59/63. The one task it
+  still fails, `unity-release-exceptions`, fails because Haiku edits scripts that weren't
+  broken, with or without the skill.
+
 **2026-12-01: Haiku rerun on the 2 Steam tasks, 10 runs per task and condition.** Same
 Claude Code version (2.1.332), model, effort and budget as the 2026-11-29 run below, 40 runs.
 This checks the 2026-11-29 Haiku result of 1/6 without the skill and 5/6 with it.
