@@ -48,6 +48,9 @@ All notable changes to this project are documented here. Versions follow
   changed".
 - `evals/README.md`: an audit of what each checker skill's body teaches that its checker
   doesn't test, with candidate tasks for it (#34).
+- Eval task `unity-assembly-split`: a first `.asmdef` whose code uses `Assembly-CSharp`, a
+  problem no checker reports. Scored by a new `asmdef_sees` check type, which works out each
+  script's assembly and references, and can take its script pairs from the project's code.
 
 ### Fixed
 - Evals: the generated Unity project had two exceptions nobody planted, an Archer weapon with
