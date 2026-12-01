@@ -28,8 +28,8 @@ Prompts never mention the skills, linters or this repo. Each task's checks are i
 ### Find-the-problem tasks
 
 The tasks above name the problem or the file, so a strong model fixes them from memory. These
-nine give a vague request and a bigger project with the problem hidden in it, which is where
-the checkers should help. Every one also rejects edits to files that weren't broken.
+ten give a vague request and a bigger project with the problem hidden in it, which is where
+the checkers should help. Every one also checks for edits to files that weren't broken.
 
 | Task | Plugin | Files | The request | What's hidden |
 | --- | --- | --- | --- | --- |
@@ -42,6 +42,7 @@ the checkers should help. Every one also rejects edits to files that weren't bro
 | `unity-release-exceptions` | unity | 107 | QA saw exceptions, "fix whatever would throw" | Legacy `Input` in an Input-System-only project, and `?.` on an object that gets destroyed |
 | `loc-polish-counters` | core | 20 | Polish reads wrong though every string was checked | `pl.po` has German's `nplurals=2` header, so 5-21 get the 2-4 form |
 | `steam-linux-depot` | core | 111 | "Check that the upload is ready", Windows and Linux | The Linux depot script was copied from Windows and uploads the Windows build |
+| `unity-assembly-split` | unity | 101 | CS0246 errors since the first assembly for the AI scripts | `ChaseBehaviour` uses `Weapon`, still in `Assembly-CSharp`; `Health` uses `AudioManager`, so Combat alone isn't enough |
 
 The last four (added after the first published run) are built around rules that aren't common
 knowledge, where the results suggested the skills help most: Unreal's garbage collector runs
@@ -49,6 +50,13 @@ about once a minute and only sees `UPROPERTY` references, the Input System setti
 `Input` calls into exceptions, `?.` skips Unity's destroyed-object check, gettext plural rules
 differ per language, and each Steam depot needs its own build. Blender has no task yet: scoring
 an export needs Blender itself or a parser for the exported file, and neither is in the runner.
+
+`unity-assembly-split` (#34) is the first task built so that no checker can find the problem:
+`asmdef_graph.py` doesn't read types, and its skill says so. Only what the skill body teaches
+(asmdef code can't see `Assembly-CSharp`, so give the used code its own assembly, starting from
+the lowest level) can help, so it can show whether `with` beats `minimal`. A test checks that
+both Unity checkers report nothing on its starting project. It turned out Haiku solves it
+without the skill too (see Results), so the rule isn't rare enough.
 
 Their `task.json` has a `hidden` list of the broken files and of words that would give the
 problem away. A test checks that the prompt contains none of them and no file name from the
@@ -59,6 +67,40 @@ and run it again (`python tools/make_find_tasks.py godot`); the output is determ
 Don't edit the generated `project/` or `solution/` folders by hand.
 
 ## Results
+
+**2026-12-01: old against shortened skill bodies, all 22 tasks (#34).** Haiku, "with" condition,
+5 runs per task and version, 220 runs, both versions at the same time.
+[Table](published/2026-12-01-haiku-shorter-skills.md).
+
+| Haiku with skills | Old bodies | Shortened bodies |
+| --- | --- | --- |
+| Words in the 8 checker skills' bodies | 7,147 | 3,367 |
+| Solved, all 22 tasks | 106/110 | 107/110 |
+| Runs that loaded a skill / ran a checker | 83 / 67 | 83 / 66 |
+| Cost (110 runs) | $0.87 | $0.81 |
+
+- **Half the text, same results.** No task lost more than one run, and cost fell 7%. The bodies
+  now keep how to run the checker, the fixes its messages leave out, and the rules no checker
+  tests. Finding-code tables are gone, and reference material moved to `references/` files.
+- **The failures don't depend on the body.** All five `roblox-publish-review` failures (3 old,
+  2 new) edited scripts that weren't broken, as in every earlier run.
+
+**2026-12-01: `unity-assembly-split`, the first task no checker can see (#34).** Haiku, 5 runs
+per condition, 15 runs. [Table](published/2026-12-01-haiku-assembly-split.md).
+
+| | Without | Minimal | With |
+| --- | --- | --- | --- |
+| Solved | 5/5 | 5/5 | 5/5 |
+| Used the skill's recipe (own assemblies for Combat and Core) | 1/5 | 1/5 | 4/5 |
+| Loaded a skill | 0/5 | 3/5 | 2/5 |
+
+- **Every run made the project compile.** The ones that didn't follow the recipe put an
+  interface in the AI assembly and made `Weapon` implement it, which also works. As first
+  scored, only the recipe passed. The check now works out each script's dependencies from the
+  agent's own code (`"pairs": "scan"`), and two checks make sure enemies still attack and hits
+  still play their sound.
+- **The recipe gap isn't the skill body's doing.** 3 of the 4 `with` runs that used it never
+  loaded a skill (p = 0.21). Haiku already knows asmdef code can't see `Assembly-CSharp`.
 
 **2026-12-01: without / minimal / with on the Unity, Unreal and Steam tasks #25 left out (#34).**
 Haiku, 5 runs per task and condition, 75 runs. [Table](published/2026-12-01-haiku-minimal-unity-unreal.md).
@@ -256,6 +298,7 @@ nothing about the hidden problem:
 1. **Assembly-CSharp reference from an asmdef** (`unity-asmdef-graph`). The user added their
    first `.asmdef` and now gets "type or namespace could not be found". The fix gives the
    class it uses its own asmdef; deleting the new asmdef or moving everything back fails.
+   Built as `unity-assembly-split`: Haiku solves it 5/5 without any skill.
 2. **Renaming a serialized field** (`unity-csharp`). "Rename `spd` to `moveSpeed`" in a
    MonoBehaviour that prefabs set to non-default values. It passes with
    `[FormerlySerializedAs("spd")]`, or with every prefab and scene updated to the new name.
@@ -372,6 +415,7 @@ evals/tasks/<id>/
 | `csv_cell` | The CSV cell for `key` and `column` is exactly `value` (parsed, so quoting style doesn't matter) |
 | `steam_ships` | Some depot of the app scripts in `scripts` uploads every one of `files` (catches over-broad exclusions) |
 | `any_of` | At least one of the nested `checks` passes (a task with two correct fixes, such as new API or a project setting) |
+| `asmdef_sees` | For each `[user, used]` script pair in `pairs`, `user` compiles in an assembly that can use `used`'s types: the same assembly, an `.asmdef` it references (by name or `GUID:`), or an auto-referenced `.asmdef` when `user` is in `Assembly-CSharp`. An `.asmdef` can't see `Assembly-CSharp`. `"pairs": "scan"` takes the pairs from the project's code (a file naming a type declared in another file), so any fix that compiles passes |
 
 A top-level check with `"report_only": true` is still run and saved in `result.json`, and the
 summary says how many runs passed it, but it doesn't count toward `solved` or the score. Use it

@@ -26,32 +26,22 @@ python "${CLAUDE_SKILL_DIR}/scripts/godot_lint.py" path/to/project --format gith
 python "${CLAUDE_SKILL_DIR}/scripts/godot_lint.py" . --include-addons         # also check res://addons
 ```
 
-Exit code `0` = no errors, `1` = errors, `2` = no `project.godot` found.
-`addons/` is skipped by default because it is usually third-party code.
-
-## What it reports
-
-| Code | Severity | Meaning |
-| --- | --- | --- |
-| `gd3-*` | error | Godot 3 syntax or API in a Godot 4 project. The message names the Godot 4 replacement |
-| `missing-resource` | error | `res://` path in a scene, resource, `preload`/`load`, autoload or main scene doesn't exist |
-| `path-case` | error | Path exists only with different letter case. Windows/macOS editor loads it; exported `.pck` and Linux don't |
-| `stale-path` | warning | Path is gone but the UID is known, so Godot loads the moved file. Re-save the scene to refresh the path |
-| `godot3-project` | info | `config_version=4`: this is a Godot 3 project, so Godot 3→4 rules are skipped |
-
-Only literal string paths are checked; `load("res://levels/%s.tscn" % name)` can't be
-verified statically.
+Exit code `0` = no errors, `1` = errors, `2` = no `project.godot` found. `addons/` is skipped
+by default because it is usually third-party code. It reports Godot 3 syntax and API in a
+Godot 4 project (`gd3-*`, naming the replacement), `res://` paths that don't exist
+(`missing-resource`) or exist only with different letter case (`path-case`), and moved files
+Godot still finds by UID (`stale-path`). Only literal string paths are checked;
+`load("res://levels/%s.tscn" % name)` can't be verified statically.
 
 ## Fixing findings
 
-1. **Fix errors file by file**, top to bottom. The message names the Godot 4 replacement.
-   For the Godot 3→4 API, use the `godot4-gdscript` skill's migration table if available.
-2. **Don't hand-edit `.tscn` paths for `stale-path`.** Open the scene in the editor and save
-   it, or run `godot --headless --path . --import` if Godot is installed. Godot then rewrites
-   the paths itself.
-3. **`path-case`**: change the reference to the exact on-disk case. Renaming the file instead
-   breaks other references, and Git on Windows/macOS needs `git mv -f old New` to record a
-   case-only rename.
+1. **Fix errors file by file**, top to bottom. For the Godot 3→4 API, use the
+   `godot4-gdscript` skill's migration table if available.
+2. **`path-case`: change the reference to the exact on-disk case.** Don't rename the file:
+   that breaks the other references to it, and Git on Windows/macOS needs `git mv -f old New`
+   to record a case-only rename.
+3. **Don't hand-edit `.tscn` paths for `stale-path`.** Open the scene in the editor and save
+   it, or run `godot --headless --path . --import` if Godot is installed.
 4. Re-run the linter until it exits 0, then (if Godot is installed) confirm with
    `godot --headless --path . --quit` (see `godot-headless-ci`).
 

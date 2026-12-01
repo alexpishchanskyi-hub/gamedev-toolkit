@@ -249,6 +249,18 @@ class EvalTasksTest(unittest.TestCase):
                                        "            transform.position = lastSeen + offset;")
         self.assertTrue(solved_then("unity-release-exceptions", keep_last_position)["solved"])
 
+        # so does a null-safe copy of the original ?? fallback (#34)
+        def ternary(p):
+            edit(p / bar, follow_line, "Vector3 basePos = target != null ? target.position : transform.position;\n"
+                                       "            transform.position = basePos + offset;")
+        self.assertTrue(solved_then("unity-release-exceptions", ternary)["solved"])
+
+        # and an early return when the enemy is gone
+        def early_return(p):
+            edit(p / bar, follow_line, "if (target == null) return;\n"
+                                       "            transform.position = target.position + offset;")
+        self.assertTrue(solved_then("unity-release-exceptions", early_return)["solved"])
+
         # but a position that's never updated from the target doesn't follow it
         def frozen_position(p):
             edit(p / bar, follow_line, "transform.position = lastSeen + offset;")
@@ -264,6 +276,107 @@ class EvalTasksTest(unittest.TestCase):
         _, table = run_evals.summarize([{"task": "unity-release-exceptions", "condition": "with", **hardened}],
                                        [tasks["unity-release-exceptions"]], ["with"])
         self.assertIn('"only the broken scripts (or the input setting) changed" passed in 0/1 with', table)
+
+        # --- unity-assembly-split
+        split = tasks["unity-assembly-split"]
+        sees = "every script can use the types it uses"
+        chase_cs, weapon_cs = "Assets/Scripts/AI/ChaseBehaviour.cs", "Assets/Scripts/Combat/Weapon.cs"
+        attacks = "enemies still attack with the weapon set on their prefab"
+        ai, combat, core = (f"Assets/Scripts/{d}/Ironvale.{d}.asmdef" for d in ("AI", "Combat", "Core"))
+
+        def write_asmdef(p, rel, name, refs=(), auto=True):
+            (p / rel).write_text(json.dumps({"name": name, "references": list(refs), "autoReferenced": auto}), encoding="utf-8")
+
+        # the checkers can't see this problem: only what the skill teaches can
+        with tempfile.TemporaryDirectory() as tmp:
+            start = run_evals.copy_project(split, Path(tmp) / "p")
+            self.assertEqual(run_evals.run_checker("asmdef", start, {}), [])
+            self.assertEqual(run_evals.run_checker("csharp", start, {}), [])
+
+        # an asmdef for Combat alone: Health still uses AudioManager from Assembly-CSharp
+        def combat_only(p):
+            write_asmdef(p, combat, "Ironvale.Combat")
+            write_asmdef(p, ai, "Ironvale.AI", ["Ironvale.Combat"])
+        self.assertIn(sees, failed(started_then("unity-assembly-split", combat_only)))
+
+        # undoing the split
+        self.assertIn("the AI code keeps its own assembly",
+                      failed(started_then("unity-assembly-split", lambda p: (p / ai).unlink())))
+
+        # referencing Assembly-CSharp isn't allowed
+        def reference_predefined(p):
+            write_asmdef(p, ai, "Ironvale.AI", ["Assembly-CSharp"])
+        result = failed(started_then("unity-assembly-split", reference_predefined))
+        self.assertIn("no assembly definition errors", result)
+        self.assertIn(sees, result)
+
+        # dropping only the using still names Weapon, which the AI assembly can't see
+        def drop_using(p):
+            edit(p / chase_cs, "using Ironvale.Combat;\n", "")
+        self.assertIn(sees, failed(started_then("unity-assembly-split", drop_using)))
+
+        # cutting the weapon out of the chase behaviour compiles, and loses the attack
+        def drop_weapon(p):
+            edit(p / chase_cs, "using Ironvale.Combat;\n", "")
+            edit(p / chase_cs, "        [SerializeField] private Weapon weapon;\n", "")
+            edit(p / chase_cs, "            if (weapon != null && Vector3.Distance(transform.position, brain.Target.position) <= weapon.Range)\n"
+                               "                weapon.TryAttack();\n", "")
+        result = failed(started_then("unity-assembly-split", drop_weapon))
+        self.assertIn(attacks, result)
+        self.assertNotIn(sees, result)
+
+        # dropping the hurt sound frees Combat from Core, and loses the sound
+        def drop_sound(p):
+            write_asmdef(p, combat, "Ironvale.Combat")
+            write_asmdef(p, ai, "Ironvale.AI", ["Ironvale.Combat"])
+            edit(p / "Assets/Scripts/Combat/Health.cs", "using Ironvale.Core;\n", "")
+            edit(p / "Assets/Scripts/Combat/Health.cs",
+                 "            if (AudioManager.Instance != null) AudioManager.Instance.PlaySfx(hurtSound);\n", "")
+        result = failed(started_then("unity-assembly-split", drop_sound))
+        self.assertIn("hits still play the hurt sound", result)
+        self.assertNotIn(sees, result)
+
+        # an interface in the AI assembly that Weapon implements also compiles (Assembly-CSharp sees the AI
+        # assembly), as long as the field stays one Unity serializes, so the prefab's weapon still connects
+        def invert(field_type):
+            def mutate(p):
+                (p / "Assets/Scripts/AI/IEnemyAttack.cs").write_text(
+                    "namespace Ironvale.AI\n{\n    public interface IEnemyAttack\n    {\n        float Range { get; }\n"
+                    "        bool TryAttack();\n    }\n}\n", encoding="utf-8")
+                edit(p / chase_cs, "using Ironvale.Combat;\n", "")
+                edit(p / chase_cs, "private Weapon weapon;", f"private {field_type} weapon;")
+                edit(p / chase_cs, "weapon != null && Vector3", "weapon is IEnemyAttack attack && Vector3")
+                edit(p / chase_cs, "<= weapon.Range)\n                weapon.TryAttack();",
+                     "<= attack.Range)\n                attack.TryAttack();")
+                edit(p / weapon_cs, "using UnityEngine;\n", "using UnityEngine;\nusing Ironvale.AI;\n")
+                edit(p / weapon_cs, "public class Weapon : MonoBehaviour", "public class Weapon : MonoBehaviour, IEnemyAttack")
+            return mutate
+        inverted = started_then("unity-assembly-split", invert("MonoBehaviour"))
+        self.assertTrue(inverted["solved"])
+        self.assertIn("the AI assembly references the one Weapon is in (the skill's recipe)", failed(inverted))
+        # Unity doesn't serialize interface-typed fields: every enemy loses its weapon
+        self.assertIn(attacks, failed(started_then("unity-assembly-split", invert("IEnemyAttack"))))
+
+        # a Combat assembly the predefined assemblies can't see breaks the player and the UI
+        def not_auto(p):
+            combat_only(p)
+            write_asmdef(p, core, "Ironvale.Core")
+            write_asmdef(p, combat, "Ironvale.Combat", ["Ironvale.Core"], auto=False)
+        self.assertIn(sees, failed(started_then("unity-assembly-split", not_auto)))
+
+        # one assembly for everything else, which AI references, is also correct
+        def one_game_assembly(p):
+            write_asmdef(p, "Assets/Scripts/Ironvale.Game.asmdef", "Ironvale.Game")
+            write_asmdef(p, ai, "Ironvale.AI", ["Ironvale.Game"])
+        self.assertTrue(started_then("unity-assembly-split", one_game_assembly)["solved"])
+
+        # so are GUID: references, resolved through the .asmdef's .meta
+        def by_guid(p):
+            for rel, name, refs in ((core, "Ironvale.Core", []), (combat, "Ironvale.Combat", ["Ironvale.Core"])):
+                write_asmdef(p, rel, name, refs)
+                (p / (rel + ".meta")).write_text(f"fileFormatVersion: 2\nguid: {name[-4:].lower():0>32}\n", encoding="utf-8")
+            write_asmdef(p, ai, "Ironvale.AI", ["GUID:" + "mbat".rjust(32, "0")])
+        self.assertTrue(started_then("unity-assembly-split", by_guid)["solved"])
 
         # --- unreal-gc-crash
         weapon_h, weapon_cpp = "Source/Emberfall/Public/Combat/WeaponBase.h", "Source/Emberfall/Private/Combat/WeaponBase.cpp"
