@@ -60,6 +60,43 @@ Don't edit the generated `project/` or `solution/` folders by hand.
 
 ## Results
 
+**2026-12-01: without / minimal / with (#25), Haiku on the 2 Steam tasks, then more tasks and Sonnet.** 10 runs per task
+and condition, same Claude Code version, model, effort and budget as below, 60 runs. The
+`minimal` stub skills keep the names, descriptions and scripts, but their body only says to run
+the script before finishing. [Table](published/2026-12-01-haiku-minimal-steam.md).
+
+| | Haiku without | Haiku minimal | Haiku with |
+| --- | --- | --- | --- |
+| `steam-upload-prep` | 0/10 | 10/10 | 10/10 |
+| `steam-patch-upload` | 7/10 | 10/10 | 10/10 |
+| **Both Steam tasks** | **7/20** | **20/20** | **20/20** |
+| Runs that ran a checker script | 0/20 | 20/20 | 20/20 |
+| Cost (20 runs) | $0.16 | $0.13 | $0.13 |
+
+- **On these two tasks, the checker run is the whole gain.** The stub that only says "run the
+  script" solved exactly as often as the full skill, at the same cost. Minimal vs without:
+  p = 1.3e-5 (Fisher's exact test, two-sided).
+- **That holds for tasks where the checker catches every mistake.** `steam_check.py` reports both
+  `SetLive "default"` and the junk files, so an agent that runs it and fixes what it reports
+  can't miss them.
+
+The same three conditions on more tasks:
+
+| Solved | Without | Minimal | With |
+| --- | --- | --- | --- |
+| Haiku, 4 other rare-rule tasks, 5 runs each ([table](published/2026-12-01-haiku-minimal-rare.md)) | 17/20 | 19/20 | 18/20 |
+| Sonnet, the same 4 plus both Steam tasks, 3 runs each ([table](published/2026-12-01-sonnet-minimal.md)) | 18/18 | 18/18 | 18/18 |
+| Cost, Haiku / Sonnet | $0.26 / $2.59 | $0.19 / $2.48 | $0.24 / $2.79 |
+
+- **Minimal matched or beat the full skill everywhere**, and cost the same or less. No task in
+  either model needed what the skill bodies teach on top of the checker.
+- **These tasks have little room to show it.** Haiku solves the Godot and localization tasks
+  without any skill, and Sonnet solves all six. The only Haiku failures on them came from
+  editing files that weren't broken (`roblox-publish-review`, all conditions) and, once, from
+  giving up on the checker when `python` wasn't on the machine.
+- **What this suggests:** the skill bodies can be much shorter, as long as they lead the agent
+  to the checker. The rules they keep should be the ones no checker can test.
+
 **2026-12-01: Haiku with skills, before and after rewriting 10 skill descriptions (#20).**
 All 21 tasks, 3 runs each, "with" condition only, same Claude Code version, model, effort
 and budget as below. Before is `main` after #19; after changes only the `description`s.
@@ -167,6 +204,7 @@ python evals/run_evals.py list
 python evals/run_evals.py check                         # free: verifies every task's scoring
 python evals/run_evals.py run --model sonnet --runs 3   # both conditions, all tasks
 python evals/run_evals.py run --tasks roblox-shop-remote --conditions with --runs 1
+python evals/run_evals.py run --tasks steam-upload-prep steam-patch-upload --conditions without minimal with --runs 3
 python evals/run_evals.py rescore evals/results/<timestamp>  # free: re-score saved runs with the current checks
 ```
 
@@ -187,6 +225,25 @@ If a check turns out to be wrong after a run, fix it and use `rescore` instead o
 the runs again. It scores each saved project with the current checks, re-reads the agent's
 output and rewrites the summary, which then says when it was rescored.
 
+### The minimal condition
+
+`--conditions minimal` asks whether a skill helps through what it teaches or only because the
+agent runs the checker before it says it's done. The two always happen together in the
+`with` runs, so those can't tell them apart (#25).
+
+In the minimal condition the agent gets a stub of each plugin, generated for every run from
+the real one. Each skill keeps its frontmatter (so the same name and description) and its
+`scripts/` folder, and its body is replaced by a few lines that say to run the script before
+finishing, with its `${CLAUDE_SKILL_DIR}` path, and to use `--help` for the arguments. There is
+no checklist and no rules. A skill without a script keeps its description and says it has none.
+To read what the agent gets:
+
+```bash
+python evals/run_evals.py minimal-skills core /tmp/core-minimal
+```
+
+If `minimal` solves about as often as `with`, the skill bodies can be much shorter.
+
 ### Isolation
 
 The agent runs headless (`claude -p`) in a fresh copy of the project in the system temp
@@ -199,7 +256,8 @@ folder, outside this repo, so it can't find the toolkit's skills on disk. The ru
   without it the agent sees the skills listed but can't open them;
 - `--allowedTools Bash`: any shell command. Agents chain commands (`cd dir && mv a b`), which
   narrower per-command rules refuse, and the skills' checkers are Python scripts anyway;
-- `--plugin-dir plugins/<name>` only in the **with** condition;
+- `--plugin-dir plugins/<name>` only in the **with** condition, and the generated stub
+  plugin's folder in the **minimal** condition;
 - `--no-session-persistence` and `--max-budget-usd`.
 
 The agent can run any shell command, starting in that folder. Only run agents you trust, or
@@ -216,7 +274,7 @@ python evals/run_evals.py run --agent-cmd '["my-agent", "exec", "{prompt}"]' --s
 ```
 
 `{prompt}` is replaced with the task prompt. `{plugin_dirs}` expands to the plugin folders in
-the "with" condition, or to nothing in the "without" condition. `--skills-into` copies the
+the "with" and "minimal" conditions, or to nothing in the "without" condition. `--skills-into` copies the
 skill folders into the project instead, for agents that read project-level skills.
 
 ## Adding a task

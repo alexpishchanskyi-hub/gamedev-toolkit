@@ -370,6 +370,14 @@ class EvalTasksTest(unittest.TestCase):
         _, table = run_evals.summarize([{"task": "t", "condition": "with", "solved": False, "score": 0.0, **meta}],
                                        [{"id": "t", "title": "T"}], ["with"])
         self.assertIn("VOID: 1 run(s) never reached the model", table)
+        # a plan's usage limit can cut a run off after it has already edited files: it didn't finish
+        cut_off = [{"type": "assistant", "message": {"model": "claude-sonnet-5-5", "content": [
+                       {"type": "tool_use", "name": "Edit", "input": {}}]}},
+                   {"type": "assistant", "message": {"model": "<synthetic>", "content": [
+                       {"type": "text", "text": "You've hit your 5-hour limit · resets 4:40am (Europe/Kyiv)"}]}},
+                   {"type": "result", "subtype": "success", "is_error": True, "num_turns": 8, "total_cost_usd": 0.04,
+                    "terminal_reason": "api_error", "permission_denials": []}]
+        self.assertIn("5-hour limit", run_evals.parse_agent_output("\n".join(json.dumps(e) for e in cut_off))["void"])
 
     def test_unknown_task_and_check_type(self):
         with self.assertRaises(ValueError):
@@ -416,6 +424,44 @@ class EvalRunTest(unittest.TestCase):
         self.assertTrue((run_dir / "project" / "Assets" / "Scripts" / "Hero.cs").is_file())
         self.assertEqual(json.loads((run_dir / "result.json").read_text())["score"], 1.0)
         self.assertIn("| **Total** |", (self.tmp / "summary.md").read_text(encoding="utf-8"))
+
+    def test_minimal_plugins(self):
+        """Stub skills keep the frontmatter and scripts, and drop everything the real body teaches."""
+        for src in sorted((ROOT / "plugins").iterdir()):
+            stub = run_evals.make_minimal_plugin(src, self.tmp / src.name)
+            self.assertEqual((stub / ".claude-plugin" / "plugin.json").read_bytes(),
+                             (src / ".claude-plugin" / "plugin.json").read_bytes())
+            real_skills = sorted(p.name for p in (src / "skills").iterdir())
+            self.assertEqual(sorted(p.name for p in (stub / "skills").iterdir()), real_skills)
+            for name in real_skills:
+                real = (src / "skills" / name / "SKILL.md").read_text(encoding="utf-8").replace("\r\n", "\n")
+                text = (stub / "skills" / name / "SKILL.md").read_text(encoding="utf-8")
+                front = re.match(r"---\n.*?\n---\n", real, re.S).group(0)
+                self.assertTrue(text.startswith(front), f"{src.name}/{name}: frontmatter changed")
+                body = text[len(front):]
+                self.assertLess(len(body.splitlines()), 12, f"{src.name}/{name}: stub body is not minimal")
+                scripts = sorted(p.name for p in (src / "skills" / name).glob("scripts/*.py"))
+                self.assertEqual(sorted(p.name for p in (stub / "skills" / name).glob("scripts/*.py")), scripts)
+                for s in scripts:
+                    self.assertIn(f'"${{CLAUDE_SKILL_DIR}}/scripts/{s}"', body)
+                # the parser counts a checker run by this pattern
+                self.assertEqual(bool(re.search(r"scripts[/\\][\w-]+\.py", body)), bool(scripts))
+        self.assertEqual(run_evals.main(["minimal-skills", "core", str(self.tmp / "cli")]), 0)
+        self.assertTrue((self.tmp / "cli" / "skills" / "steam-release-checklist" / "scripts" / "steam_check.py").is_file())
+
+    def test_minimal_condition(self):
+        summary = self.run_fake("--conditions", "without", "minimal")
+        self.assertEqual(summary["conditions"], ["without", "minimal"])
+        self.assertEqual((summary["totals"]["minimal"]["solved"], summary["totals"]["minimal"]["runs"]), (4, 4))
+        self.assertEqual(summary["totals"]["without"]["solved"], 0)
+        self.assertIn("minimal skills", (self.tmp / "summary.md").read_text(encoding="utf-8"))
+        # with --skills-into the stub skills land in the project, not the real ones
+        shutil.rmtree(self.tmp)
+        self.run_fake("--conditions", "minimal", "--skills-into", ".agents/skills")
+        copied = (self.tmp / "godot-texture-case" / "minimal-1" / "project" / ".agents" / "skills"
+                  / "godot-project-lint" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("Before you say you're done", copied)
+        self.assertLess(len(copied.splitlines()), 25)
 
     def test_skills_copied_into_the_project(self):
         summary = self.run_fake("--conditions", "with", "--skills-into", ".agents/skills")
