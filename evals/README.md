@@ -60,7 +60,7 @@ Don't edit the generated `project/` or `solution/` folders by hand.
 
 ## Results
 
-**2026-12-01: Haiku on the 2 Steam tasks, without / minimal / with (#25).** 10 runs per task
+**2026-12-01: without / minimal / with (#25), Haiku on the 2 Steam tasks, then more tasks and Sonnet.** 10 runs per task
 and condition, same Claude Code version, model, effort and budget as below, 60 runs. The
 `minimal` stub skills keep the names, descriptions and scripts, but their body only says to run
 the script before finishing. [Table](published/2026-12-01-haiku-minimal-steam.md).
@@ -78,8 +78,24 @@ the script before finishing. [Table](published/2026-12-01-haiku-minimal-steam.md
   p = 1.3e-5 (Fisher's exact test, two-sided).
 - **That holds for tasks where the checker catches every mistake.** `steam_check.py` reports both
   `SetLive "default"` and the junk files, so an agent that runs it and fixes what it reports
-  can't miss them. Tasks where a correct fix needs a rule the checker doesn't test are next:
-  the other rare-rule tasks, and Sonnet.
+  can't miss them.
+
+The same three conditions on more tasks:
+
+| Solved | Without | Minimal | With |
+| --- | --- | --- | --- |
+| Haiku, 4 other rare-rule tasks, 5 runs each ([table](published/2026-12-01-haiku-minimal-rare.md)) | 17/20 | 19/20 | 18/20 |
+| Sonnet, the same 4 plus both Steam tasks, 3 runs each ([table](published/2026-12-01-sonnet-minimal.md)) | 18/18 | 18/18 | 18/18 |
+| Cost, Haiku / Sonnet | $0.26 / $2.59 | $0.19 / $2.48 | $0.24 / $2.79 |
+
+- **Minimal matched or beat the full skill everywhere**, and cost the same or less. No task in
+  either model needed what the skill bodies teach on top of the checker.
+- **These tasks have little room to show it.** Haiku solves the Godot and localization tasks
+  without any skill, and Sonnet solves all six. The only Haiku failures on them came from
+  editing files that weren't broken (`roblox-publish-review`, all conditions) and, once, from
+  giving up on the checker when `python` wasn't on the machine.
+- **What this suggests:** the skill bodies can be much shorter, as long as they lead the agent
+  to the checker. The rules they keep should be the ones no checker can test.
 
 **2026-12-01: Haiku with skills, before and after rewriting 10 skill descriptions (#20).**
 All 21 tasks, 3 runs each, "with" condition only, same Claude Code version, model, effort
