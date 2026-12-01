@@ -26,21 +26,16 @@ python "${CLAUDE_SKILL_DIR}/scripts/unity_meta_check.py" . --json
 ```
 
 Exit code `0` = clean, `1` = errors, `2` = not a Unity project (needs `Assets/` and
-`ProjectSettings/`).
+`ProjectSettings/`). Each finding names the file and says how to fix it. What the messages
+don't say:
 
-| Code | Severity | Fix |
-| --- | --- | --- |
-| `missing-meta` | error | Open Unity so it generates the `.meta`, **then commit it**. If a teammate already has the asset, get *their* `.meta` instead, or references break |
-| `duplicate-guid` | error | Delete the `.meta` of the copy (not the original), let Unity regenerate it. Check which one other assets reference first: `git grep <guid> -- Assets` |
-| `no-guid`, `bad-guid` | error | Restore the `.meta` from git history (`git log -- path.meta`) |
-| `hidden-meta`, `gitignore-meta` | error | Meta files must be visible and committed |
-| `generated-tracked` | error | `git rm -r --cached Library Temp Logs` and add them to `.gitignore` (the `game-repo-setup` skill can generate one) |
-| `orphan-meta` | warning | The asset was deleted but its `.meta` was left, or the asset was never committed. Ask which one |
-| `binary-asset`, `serialization-not-text` | warning | Project Settings → Editor → Asset Serialization: Force Text, then re-save |
-
-Unity ignores, and gives no `.meta` to, names that start with `.`, end with `~`, are named
-`cvs`, or end with `.tmp`. Folders like `Documentation~` are a valid way to keep files out
-of the import.
+- **`duplicate-guid`**: before deleting the copy's `.meta`, check which file other assets
+  reference (`git grep <guid> -- Assets`); that one keeps the GUID.
+- **`missing-meta`**: if a teammate already has the asset, get *their* `.meta` instead of
+  letting Unity make a new one, or references break.
+- **`orphan-meta`**: the asset was deleted, or never committed. Ask which before deleting.
+- Unity gives no `.meta` to names that start with `.`, end with `~` or `.tmp`, or are named
+  `cvs`. Folders like `Documentation~` are a valid way to keep files out of the import.
 
 ## Rules for agents editing a Unity project
 
@@ -57,18 +52,8 @@ of the import.
 6. After big changes, a reimport can take a long time. Tell the user before suggesting
    `Assets → Reimport All`.
 
-## Merging scenes and prefabs
+## Reference
 
-Configure Unity's Smart Merge so Git can merge YAML scenes. Add to `.git/config` or
-`~/.gitconfig` (path varies per Unity version and OS):
-
-```ini
-[merge]
-    tool = unityyamlmerge
-[mergetool "unityyamlmerge"]
-    trustExitCode = false
-    cmd = '<Unity install>/Editor/Data/Tools/UnityYAMLMerge' merge -p "$BASE" "$REMOTE" "$LOCAL" "$MERGED"
-```
-
-Then resolve conflicts with `git mergetool`. To avoid conflicts in the first place, split
-big scenes into prefabs and additive scenes so people rarely edit the same file.
+- [references/smart-merge.md](references/smart-merge.md): setting up Unity's Smart Merge for
+  Git so scene and prefab conflicts can be merged. Read it when the user has merge conflicts
+  in `.unity` or `.prefab` files.

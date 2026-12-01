@@ -11,9 +11,8 @@ metadata:
 # Steam release checklist
 
 Most Steam launch problems are mechanical: a build script that maps the wrong folder,
-`steam_appid.txt` or debug symbols in the depot, a capsule at the old size, or a release
-date that ignores review times. The checker catches the mechanical part. The timeline
-below covers the rest.
+`steam_appid.txt` or debug symbols in the depot, a capsule at the old size. Run the checker
+before every upload and fix every error it reports.
 
 ## Run the checker
 
@@ -28,112 +27,19 @@ python "${CLAUDE_SKILL_DIR}/scripts/steam_check.py" --build Builds/Windows      
 python "${CLAUDE_SKILL_DIR}/scripts/steam_check.py" steam/scripts --json
 ```
 
-Exit code `0` = no errors, `1` = errors, `2` = nothing to check. It reads the scripts and
-the files they map exactly as SteamPipe resolves them: `ContentRoot` relative to the script
-file, `LocalPath` wildcards, `Recursive`, `FileExclusion`. It never runs steamcmd.
+Exit code `0` = no errors, `1` = errors, `2` = nothing to check. It resolves the scripts the
+way SteamPipe does (`ContentRoot` relative to the script file, `LocalPath` wildcards,
+`Recursive`, `FileExclusion`) and never runs steamcmd. Each finding names the file and says
+how to fix it. Re-run until it exits 0.
 
-| Code | Severity | Meaning and fix |
-| --- | --- | --- |
-| `ships-steam-appid` | error | `steam_appid.txt` is in a depot. Valve: don't ship it, it overrides the App ID Steam provides. Add `"FileExclusion" "steam_appid.txt"` |
-| `ships-do-not-ship-folder` | error | Unity's `*_BurstDebugInformation_DoNotShip` / `*_BackUpThisFolder_ButDontShipItWithYourGame`. Move them out of the build folder and archive them with the build |
-| `setlive-default` | error | SteamPipe can't set the default branch live. Use a beta branch, then set the build live in the App Admin panel |
-| `vdf-syntax`, `bad-appid`, `no-depots`, `bad-depot-id`, `not-app-build`, `not-depot-build` | error | The script won't run. Fix the line shown |
-| `content-root-missing`, `depot-script-missing`, `installscript-missing` | error | A path in the script doesn't exist. `ContentRoot` is relative to the script file |
-| `mapping-matches-nothing`, `empty-depot` | error | A `FileMapping` uploads nothing |
-| `depots-share-files` | error (warning unless the game's executable is shared) | Two depots of one app upload the same files: usually a depot script copied from another platform that still points at that platform's build, so one platform gets the other's game. Give each depot its own `ContentRoot` and exclusions; put truly shared files in one shared depot. Libraries (`.so`, `.dylib`) and installers in subfolders (`_CommonRedist`) only make it a warning |
-| `old-capsule-size`, `logo-not-transparent` | error | Since August 2024 Steam only accepts the new capsule sizes. The library logo must be a transparent PNG |
-| `unmapped-files` | warning | Files in `ContentRoot` that no depot uploads. Usually a missing `"Recursive" "1"` (it is off unless set) |
-| `ships-debug-symbols`, `ships-junk` | warning | `.pdb`, `.dSYM`, `.debug`, logs, `.DS_Store`, VCS folders. Exclude them; keep symbols for crash reports |
-| `no-executable` | warning | No `.exe`, Linux/macOS binary or `.app` in any depot |
-| `output-inside-content` | warning | `BuildOutput` inside `ContentRoot` can upload logs and caches |
-| `wrong-size`, `screenshot-too-small`, `hero-format`, `app-icon-format`, `logo-size`, `icon-size`, `asset-missing` | warning | Artwork that the Steamworks upload page rejects or that is missing |
-| `preview-build`, `local-content-server`, `unrecognized-image` | info | Preview builds upload nothing; `Local` uploads to a local content server |
+What the messages don't say:
 
-The artwork check sorts images by exact pixel size. The library logo needs `logo` in its file
-name, because its size can vary.
-
-## A build script that passes
-
-```
-"AppBuild"
-{
-	"AppID" "1234560"
-	"Desc" "v1.0.0"
-	"ContentRoot" "..\build\windows\"
-	"BuildOutput" "..\output\"
-	"SetLive" "beta"
-	"Depots"
-	{
-		"1234561"
-		{
-			"FileMapping"
-			{
-				"LocalPath" "*"
-				"DepotPath" "."
-				"Recursive" "1"
-			}
-			"FileExclusion" "*.pdb"
-			"FileExclusion" "steam_appid.txt"
-		}
-	}
-}
-```
-
-Use one depot per platform, or a shared content depot plus small platform depots. Test any
-script change with `"Preview" "1"` first: steamcmd writes logs and a manifest and uploads
-nothing. The logs are in `BuildOutput` (`*.log`), not in the console.
-
-## Uploading (the user runs this)
-
-```
-steamcmd +login <build_account> +run_app_build <path>\app_build_<appid>.vdf +quit
-```
-
-- Use a dedicated build account with "Edit App Metadata" and "Publish App Changes To Steam".
-- "Login Denied" usually means Steam Guard: `set_steam_guard_code <code>`, then log in again.
-  On CI, log in once by hand and keep `<steamcmd>/config/config.vdf` between runs.
-- Setting a build live for a released app needs Steam Guard (mobile app or phone). After
-  changing account security, Steam makes you wait 3 days.
-
-## Release timeline (Steamworks docs)
-
-1. **Store page set to "Coming Soon" for at least 2 weeks** before release.
-2. **Store page review**: usually 3-5 business days. Submit it at least 7 (business) days
-   before you need it live. The store page is submitted before the build.
-3. **Build review**: upload a mostly final build to the default branch. Both checklists
-   (store page, build) must be approved before you can release.
-4. **Release is manual**: approved games don't release themselves. Press "Release App"
-   (needs "Publish app changes to Steam" and "Manage pricing and discounts"). You can't
-   release while a trailer is still converting.
-
-Work backwards from the launch date with the user and point out anything that's too late.
-
-## Artwork (sizes since August 2024)
-
-| Asset | Size | Notes |
-| --- | --- | --- |
-| Header capsule | 920x430 | Also used as the library header if none is set |
-| Small capsule | 462x174 | |
-| Main capsule | 1232x706 | |
-| Vertical capsule | 748x896 | |
-| Page background | 1438x810 | Optional |
-| Screenshots | 1920x1080 or larger, 16:9 | At least 5 |
-| Library capsule | 600x900 | |
-| Library hero | 3840x1240 PNG | No text. Keep the important part in the center 860x380 |
-| Library logo | PNG, transparent, 1280 wide and/or 720 tall | Logotype only |
-| App icon | 184x184 JPG | |
-| Shortcut icon | 256x256 or 512x512 PNG or ICO | Add an ICNS for macOS |
-
-Capsules may show only game artwork, the game name and an official subtitle: no review
-scores, awards, discount text or calls to action. All art must be PG-13. Time-limited text
-(a big update, an event) goes in an Artwork Override for at most 14 days.
-
-## Smaller patches
-
-SteamPipe diffs files in roughly 1 MB chunks. Keep pack files to 1-2 GB, grouped by level
-or feature. Don't reorder assets between builds, and don't compress whole pack files
-(compress per asset if at all). Unreal: package with
-`-patchpaddingalign=1048576 -blocksize=1048576`.
+- Exclude debug symbols (`.pdb`, `.dSYM`) from depots, but keep them in your own archive for
+  crash reports.
+- The artwork check sorts images by exact pixel size. The library logo needs `logo` in its
+  file name, because its size can vary.
+- Test a script change with `"Preview" "1"` first: steamcmd writes logs and a manifest to
+  `BuildOutput` and uploads nothing.
 
 ## Rules for agents
 
@@ -144,4 +50,14 @@ or feature. Don't reorder assets between builds, and don't compress whole pack f
 3. Don't delete files from the build folder. Propose a `FileExclusion` or moving the file,
    and ask first.
 4. Before a release, run the checker with `--assets`, fix every error, then go through the
-   timeline with the user.
+   release timeline with the user.
+
+## Reference
+
+- [references/build-scripts.md](references/build-scripts.md): a build script that passes, and
+  depot layout. Read it when writing a SteamPipe script from scratch.
+- [references/release.md](references/release.md): uploading with steamcmd and Steam Guard, the
+  release timeline and review times, and keeping patches small. Read it when the user asks
+  what's left before launch, how to upload, or why patches are big.
+- [references/artwork.md](references/artwork.md): store and library art sizes since August
+  2024, and what capsules may show. Read it before making or checking store art.
