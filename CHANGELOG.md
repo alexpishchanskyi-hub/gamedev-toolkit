@@ -36,8 +36,9 @@ All notable changes to this project are documented here. Versions follow
   with the German plural rule) and `steam-linux-depot` (a Linux depot copied from the Windows
   one). 21 tasks in all.
 - Evals: a `csharp` checker and an `any_of` check type for tasks with more than one correct
-  fix. Runs that never reach the model (CLI not signed in, API error) are marked void, the
-  summary warns about them and `run` exits with an error instead of scoring them as failures.
+  fix. Runs that never reach the model (CLI not signed in, API error) or that a plan's usage
+  limit cuts off are marked void, the summary warns about them and `run` exits with an error
+  instead of scoring them as failures.
 - Evals: a `minimal` condition (`--conditions minimal`). It gives the agent stub skills,
   generated per run, with the real names, descriptions and scripts but a body that only says
   to run the script before finishing, to tell the checker run apart from what the skill

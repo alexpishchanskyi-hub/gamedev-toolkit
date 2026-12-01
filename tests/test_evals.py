@@ -370,6 +370,14 @@ class EvalTasksTest(unittest.TestCase):
         _, table = run_evals.summarize([{"task": "t", "condition": "with", "solved": False, "score": 0.0, **meta}],
                                        [{"id": "t", "title": "T"}], ["with"])
         self.assertIn("VOID: 1 run(s) never reached the model", table)
+        # a plan's usage limit can cut a run off after it has already edited files: it didn't finish
+        cut_off = [{"type": "assistant", "message": {"model": "claude-sonnet-5-5", "content": [
+                       {"type": "tool_use", "name": "Edit", "input": {}}]}},
+                   {"type": "assistant", "message": {"model": "<synthetic>", "content": [
+                       {"type": "text", "text": "You've hit your 5-hour limit · resets 4:40am (Europe/Kyiv)"}]}},
+                   {"type": "result", "subtype": "success", "is_error": True, "num_turns": 8, "total_cost_usd": 0.04,
+                    "terminal_reason": "api_error", "permission_denials": []}]
+        self.assertIn("5-hour limit", run_evals.parse_agent_output("\n".join(json.dumps(e) for e in cut_off))["void"])
 
     def test_unknown_task_and_check_type(self):
         with self.assertRaises(ValueError):

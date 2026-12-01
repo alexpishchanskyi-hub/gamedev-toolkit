@@ -352,8 +352,10 @@ def parse_agent_output(text: str) -> dict:
             msg = ev.get("message") or {}
             for block in msg.get("content") or []:
                 if msg.get("model") == "<synthetic>" and block.get("type") == "text" and not meta.get("void"):
-                    # Claude Code answers with a synthetic message when it never reached the model
-                    if re.search(r"(?i)not logged in|/login|invalid api key|credit balance", block.get("text", "")):
+                    # Claude Code answers with a synthetic message when it never reached the model, or
+                    # when a plan's usage limit cuts the run off partway: either way it didn't finish
+                    if re.search(r"(?i)not logged in|/login|invalid api key|credit balance|hit your .*limit|usage limit",
+                                 block.get("text", "")):
                         meta["void"] = block["text"].strip()[:200]
                 if block.get("type") != "tool_use":
                     continue
@@ -487,8 +489,8 @@ def summarize(results: list[dict], tasks: list[dict], conditions: list[str]) -> 
             lines.append(f"  - WARNING: commands were refused in {t['refused_runs']} run(s); those runs couldn't do "
                          "everything they tried. Check agent_stdout.txt.")
         if t["void_runs"]:
-            lines.append(f"  - VOID: {t['void_runs']} run(s) never reached the model (not logged in, or an API error) "
-                         "and count as failed. Fix that and run again.")
+            lines.append(f"  - VOID: {t['void_runs']} run(s) never reached the model or were cut off (not logged in, an API error "
+                         "or a usage limit) and count as failed. Fix that and run again.")
     return {"tasks": rows, "totals": totals}, "\n".join(lines)
 
 
@@ -558,8 +560,9 @@ def main(argv=None) -> int:
     print(write_summary(out, results, tasks, meta))
     void = sum(bool(r.get("void")) for r in results)
     if void:
-        print(f"\nerror: {void} of {len(results)} runs never reached the model. Sign the claude CLI in "
-              "(run `claude`, then /login) or set ANTHROPIC_API_KEY.", file=sys.stderr)
+        print(f"\nerror: {void} of {len(results)} runs never reached the model or were cut off. Sign the claude "
+              "CLI in (run `claude`, then /login) or set ANTHROPIC_API_KEY, or wait for a usage limit to reset, "
+              "then run those again.", file=sys.stderr)
         return 1
     return 0
 
