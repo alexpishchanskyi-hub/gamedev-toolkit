@@ -1,0 +1,20 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &100
+GameObject:
+  m_ObjectHideFlags: 0
+  m_Name: Axe
+  m_IsActive: 1
+--- !u!23 &200
+MeshRenderer:
+  m_GameObject: {fileID: 100}
+  m_Materials:
+  - {fileID: 2100000, guid: c54797662c761e34787367ecda0dc246, type: 2}
+--- !u!114 &300
+MonoBehaviour:
+  m_GameObject: {fileID: 100}
+  m_Script: {fileID: 11500000, guid: 149962dd0a34cca08745316690c3df41, type: 3}
+  hatReference:
+    m_AssetGUID: 0e19662d2fffb572e244c93d9fa16341
+    m_SubObjectName:
+    m_SubObjectType:

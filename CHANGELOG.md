@@ -4,6 +4,19 @@ All notable changes to this project are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); each plugin carries its own version in
 `plugin.json`.
 
+## [Unreleased]
+
+### Added
+- **unity**: `unity-addressables-audit` with `addressables_audit.py` (#22). Checks the
+  Addressables groups, profiles and loading code on disk, without Unity: assets copied into
+  the bundles of several groups, assets built into both the player and a bundle (addressable
+  assets in `Resources/`, addressable scenes in the build settings, assets used by build
+  scenes), entries whose asset was deleted, missing groups, string keys in `Addressables`
+  calls that match no address or label (with the closest match) or that the catalog leaves
+  out, groups whose build and load paths disagree in any profile, duplicate addresses, and
+  scripts that load without releasing. Supports `--json` and `--format github`.
+- Fixture project and tests for the Addressables audit.
+
 ## [0.5.0] - 2026-12-04
 
 A Unity C# linter, new translation and Steam depot checks, skill bodies half as long with
