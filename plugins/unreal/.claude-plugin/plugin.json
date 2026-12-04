@@ -1,6 +1,6 @@
 {
   "name": "unreal",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Unreal Engine 5 skills: C++ gameplay conventions and a project hygiene checker.",
   "author": {
     "name": "flxnsee",

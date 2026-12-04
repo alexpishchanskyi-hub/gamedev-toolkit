@@ -4,7 +4,11 @@ All notable changes to this project are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); each plugin carries its own version in
 `plugin.json`.
 
-## [Unreleased]
+## [0.5.0] - 2026-12-04
+
+A Unity C# linter, new translation and Steam depot checks, skill bodies half as long with
+the same eval results, and skill scripts that run from any folder. core and unity move to
+0.3.0; godot to 0.2.1; roblox, unreal and blender to 0.1.1.
 
 ### Added
 - **unity** 0.3.0: `unity-csharp` with `unity_csharp_lint.py`. Lints C# against the
@@ -52,7 +56,15 @@ All notable changes to this project are documented here. Versions follow
   problem no checker reports. Scored by a new `asmdef_sees` check type, which works out each
   script's assembly and references, and can take its script pairs from the project's code.
 
+- Evals: published Haiku reruns of both Steam tasks, 10 runs per condition: 4/20 solved
+  without `steam-release-checklist`, 20/20 with it (p = 1.5e-7, #29).
+
 ### Changed
+- 10 skill descriptions now open with the work they cover, then list what they check:
+  `godot4-gdscript`, `godot-project-lint`, `game-localization`, `roblox-luau-lint`,
+  `roblox-luau`, `unity-asmdef-graph`, `unity-project-hygiene`, `unity-csharp`,
+  `unreal-cpp-gameplay` and `unreal-project-hygiene`. Haiku loaded a skill in 48 of 63 eval
+  runs, up from 33 (#20).
 - The bodies of the 8 skills with a checker (`steam-release-checklist`, `game-localization`,
   `unity-csharp`, `unity-asmdef-graph`, `roblox-luau-lint`, `unity-project-hygiene`,
   `godot-project-lint`, `unreal-project-hygiene`) are about half as long (7,147 → 3,367 words).
@@ -62,6 +74,11 @@ All notable changes to this project are documented here. Versions follow
   lower cost (#34).
 
 ### Fixed
+- All 11 skills with a script run it as `python "${CLAUDE_SKILL_DIR}/scripts/<name>.py"`.
+  They used to say `python scripts/<name>.py`, a path that doesn't exist in the project
+  folder the agent runs from, so agents searched for the script or never ran it. The Blender
+  skills' `<absolute path>` placeholders use the variable too, and `validate_skills.py` fails
+  on a command that runs `scripts/...` with no base directory (#19).
 - Evals: the generated Unity project had two exceptions nobody planted, an Archer weapon with
   no `muzzle` and an `AudioManager` with no `AudioSource`s. `unity-release-exceptions` now
   also accepts any health bar that follows `target.position` behind a Unity null check. Its
