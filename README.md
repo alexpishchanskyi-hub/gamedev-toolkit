@@ -263,6 +263,13 @@ Every skill is checked in CI on **Linux, Windows and macOS**:
 A Haiku rerun with 10 runs per task on the two Steam tasks confirmed it: **4/20 → 20/20**
 (Fisher's exact test, p < 0.001).
 
+**Most of the value is in the checkers, not the skill text.** A stub skill whose body only says
+"run the script before finishing" solved the Steam tasks as often as the full skill (20/20 each),
+and tied it on the other tasks tried (Haiku 43/45 each, Sonnet 18/18 each). So a skill's main job is getting the agent to find and
+run the right checker for the project. The 8 skills with a checker now keep only how to run it,
+the fixes its messages leave out and the rules no checker tests: half the words, 107/110 solved
+against 106/110 before. [Details](evals/README.md#results).
+
 CI verifies every task's scoring (the broken project fails, a known-good fix passes, plausible
 wrong fixes fail) without spending tokens.
 
