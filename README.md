@@ -8,7 +8,7 @@
 
 [![ci](https://img.shields.io/github/actions/workflow/status/flxnsee/gamedev-toolkit/ci.yml?branch=main&style=flat-square&label=ci&logo=githubactions&logoColor=white)](https://github.com/flxnsee/gamedev-toolkit/actions/workflows/ci.yml)
 [![license: MIT](https://img.shields.io/badge/license-MIT-3fb950?style=flat-square)](LICENSE)
-[![skills: 18](https://img.shields.io/badge/skills-18-8957e5?style=flat-square)](#-skills)
+[![skills: 18](https://img.shields.io/badge/skills-19-8957e5?style=flat-square)](#-skills)
 [![Agent Skills](https://img.shields.io/badge/Agent%20Skills-compatible-2ea44f?style=flat-square)](https://agentskills.io/specification)
 [![evals](https://img.shields.io/badge/evals-17%20tasks-d29922?style=flat-square)](evals/)
 
@@ -67,7 +67,7 @@ More options under [Install](#-install).
 
 ## 🧰 Skills
 
-Six plugins, 18 skills. Install only the engines you use. ✅ marks skills that ship a script
+Six plugins, 19 skills. Install only the engines you use. ✅ marks skills that ship a script
 which runs against your project.
 
 <table>
@@ -114,6 +114,7 @@ which runs against your project.
 | `unity-csharp` | C# for the project's real version: Unity 6 renames both ways, legacy Input vs Input System, Cinemachine 2/3, missing packages, fake-null `?.`, `new` MonoBehaviour, per-frame GetComponent/Find | ✅ |
 | `unity-project-hygiene` | Missing/orphan `.meta`, duplicate GUIDs, binary scenes, serialization mode, tracked `Library/` | ✅ |
 | `unity-asmdef-graph` | Assembly graph (Mermaid/Graphviz) + cycles, Editor-only references from player code, unguarded `UnityEditor` | ✅ |
+| `unity-addressables-audit` | Assets copied into several bundles or into player and bundle, load keys in code that match no address, deleted entries, local/remote path mix-ups | ✅ |
 | `unity-batchmode` | Headless tests and builds with a build script that sets a real exit code | ✅ |
 
 </td>
@@ -286,7 +287,6 @@ wrong fixes fail) without spending tokens.
 **Next up**
 
 - [ ] `godot-scene-builder`: create scenes and node trees from a spec through Godot's headless API
-- [ ] `unity-addressables-audit`
 - [ ] `unreal-blueprint-audit` via editor Python
 - [ ] `blender-lod-generator`, `blender-collision-from-mesh`, texture baking presets
 - [ ] `game-save-system`, `game-input-remapping`
