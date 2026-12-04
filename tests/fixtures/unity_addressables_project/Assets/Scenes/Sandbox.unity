@@ -1,0 +1,8 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!29 &1
+OcclusionCullingSettings:
+  m_ObjectHideFlags: 0
+--- !u!1001 &10
+PrefabInstance:
+  m_SourcePrefab: {fileID: 100100000, guid: 10a64234207b57570dabcd81447529cc, type: 3}

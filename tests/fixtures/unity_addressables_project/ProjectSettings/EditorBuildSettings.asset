@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1045 &1
+EditorBuildSettings:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Scenes:
+  - enabled: 1
+    path: Assets/Scenes/Boot.unity
+    guid: ee22b4b96ffcfebcf1dea36848df87c2
+  - enabled: 1
+    path: Assets/Scenes/Level1.unity
+    guid: 57f715aae15a2852ca5780a5de7edfe3
+  - enabled: 0
+    path: Assets/Scenes/Sandbox.unity
+    guid: cd28bd0547a2bd4c0bd0c1099b6b6414
+  m_configObjects:
+    com.unity.addressableassets: {fileID: 11400000, guid: 78d61f5d6842203a9316ed42a3da4407, type: 2}
+  m_UseUCBPForAssetBundles: 0

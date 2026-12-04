@@ -1,0 +1,35 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bbb281ee3bf0b054c82ac2347e9e782c, type: 3}
+  m_Name: Enemies
+  m_EditorClassIdentifier:
+  m_GroupName: Enemies
+  m_GUID: 636bee2f5ab6c7332bb3a6953e43000e
+  m_SerializeEntries:
+  - m_GUID: 25741e92dfa7252361b9dbd65b4b2701
+    m_Address: Enemies/Goblin
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - enemy
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: d9a8198b4ae3fdb200bbf55753b0adac
+    m_Address: Enemies/Troll
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - enemy
+    FlaggedDuringContentUpdateRestriction: 0
+  m_ReadOnly: 0
+  m_Settings: {fileID: 11400000, guid: 78d61f5d6842203a9316ed42a3da4407, type: 2}
+  m_SchemaSet:
+    m_Schemas:
+    - {fileID: 11400000, guid: 6ceeca5cd24259c61ca8c511215186aa, type: 2}
+    - {fileID: 11400000, guid: 77d4bdf01968001ff12823fe67a88029, type: 2}
