@@ -771,6 +771,38 @@ class LuauLintTest(unittest.TestCase):
         self.assertEqual(luau_lint.main([str(self.PROJECT), "--json"]), 1)
         self.assertEqual(luau_lint.main([str(FIX / "unity_project")]), 2)  # no .luau files
 
+    def test_github_format(self):
+        # Invoke the CLI from a checkout with a nested project, as in a CI workflow.
+        with tempfile.TemporaryDirectory() as workspace:
+            game = Path(workspace) / "game,%"
+            shutil.copytree(self.PROJECT, game)
+            result = subprocess.run(
+                [sys.executable, luau_lint.__file__, game.name, "--format", "github", "--max", "1"],
+                cwd=workspace, env={**os.environ, "GITHUB_WORKSPACE": workspace}, capture_output=True, text=True,
+            )
+        self.assertEqual(result.returncode, 1, result.stderr)
+        lines = result.stdout.splitlines()
+        self.assertEqual(len(lines), len(self.rep["findings"]))
+        self.assertTrue(any(line.startswith(f"::error file=game%2C%25/{self.CLIENT},line=2,title=server-api-on-client::")
+                            for line in lines), lines)
+
+    def test_annotation_escaping_and_file_level_notice(self):
+        finding = {"severity": "info", "code": "note:a,b", "file": "report,%0A:log", "line": None,
+                   "message": "first: 50%, done\r\nsecond"}
+        self.assertEqual(
+            luau_lint.github_annotation(Path("."), finding),
+            "::notice file=report%2C%250A%3Alog,title=note%3Aa%2Cb::first: 50%25, done%0D%0Asecond",
+        )
+
+    def test_explicit_formats_match_existing_outputs(self):
+        def output(*options):
+            with redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(luau_lint.main([str(self.PROJECT), *options]), 1)
+            return out.getvalue()
+
+        self.assertEqual(output("--format", "json"), output("--json"))
+        self.assertEqual(output("--format", "text"), output())
+
 
 class UnrealCheckTest(unittest.TestCase):
     @classmethod

@@ -25,6 +25,7 @@ in, use the base directory shown when the skill loaded.
 python "${CLAUDE_SKILL_DIR}/scripts/luau_lint.py" path/to/rojo-project            # human-readable
 python "${CLAUDE_SKILL_DIR}/scripts/luau_lint.py" . --json                        # for parsing
 python "${CLAUDE_SKILL_DIR}/scripts/luau_lint.py" . --include-packages            # also lint Wally Packages/
+python "${CLAUDE_SKILL_DIR}/scripts/luau_lint.py" . --format github               # PR annotations in CI
 ```
 
 Exit code `0` = no errors, `1` = errors, `2` = no `.luau`/`.lua` files. The linter reads
