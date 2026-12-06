@@ -26,6 +26,7 @@ python "${CLAUDE_SKILL_DIR}/scripts/loc_check.py" locale/ui.csv locale/fr.po    
 python "${CLAUDE_SKILL_DIR}/scripts/loc_check.py" . --code .                       # Godot: also check tr() keys in scripts
 python "${CLAUDE_SKILL_DIR}/scripts/loc_check.py" locale/ --strict                 # release gate: missing/fuzzy = error
 python "${CLAUDE_SKILL_DIR}/scripts/loc_check.py" locale/ --json
+python "${CLAUDE_SKILL_DIR}/scripts/loc_check.py" locale/ --strict --format github # PR annotations in CI
 ```
 
 Exit code `0` = no errors, `1` = errors, `2` = no translation files found. `--source fr` picks
