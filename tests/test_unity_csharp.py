@@ -2,10 +2,14 @@
 from __future__ import annotations
 
 import importlib.util
+import io
+import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -102,6 +106,40 @@ class UnityCSharpFixtureTest(unittest.TestCase):
         self.assertEqual(lint.main([str(PROJECT), "--json"]), 1)
         self.assertEqual(lint.main([str(PROJECT), "--only", "Assets/Scripts/CleanMover.cs"]), 0)
         self.assertEqual(lint.main([str(FIX / "godot4_project")]), 2)
+
+    def test_github_format(self):
+        # Invoke the CLI from a checkout with a nested project, as in a CI workflow.
+        with tempfile.TemporaryDirectory() as workspace:
+            game = Path(workspace) / "game,%"
+            shutil.copytree(PROJECT, game)
+            result = subprocess.run(
+                [sys.executable, lint.__file__, game.name, "--format", "github", "--max", "1"],
+                cwd=workspace, env={**os.environ, "GITHUB_WORKSPACE": workspace}, capture_output=True, text=True,
+            )
+        self.assertEqual(result.returncode, 1, result.stderr)
+        lines = result.stdout.splitlines()
+        self.assertEqual(len(lines), len(self.rep["findings"]))
+        self.assertTrue(any(line.startswith(f"::error file=game%2C%25/{PLAYER},line=12,title=legacy-input::")
+                            for line in lines))
+        self.assertTrue(any(line.startswith(f"::warning file=game%2C%25/{ENEMY},line=13,title=new-scriptableobject::")
+                            for line in lines))
+
+    def test_annotation_escaping_and_file_level_notice(self):
+        finding = {"severity": "info", "code": "note:a,b", "file": "report,%0A:log", "line": 0,
+                   "message": "first: 50%, done\r\nsecond"}
+        self.assertEqual(
+            lint.github_annotation(Path("."), finding),
+            "::notice file=report%2C%250A%3Alog,title=note%3Aa%2Cb::first: 50%25, done%0D%0Asecond",
+        )
+
+    def test_explicit_formats_match_existing_outputs(self):
+        def output(*options):
+            with redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(lint.main([str(PROJECT), *options]), 1)
+            return out.getvalue()
+
+        self.assertEqual(output("--format", "json"), output("--json"))
+        self.assertEqual(output("--format", "text"), output())
 
     def test_other_unity_fixtures_are_clean(self):
         for name in ("unity_project", "unity_asmdef_project"):
