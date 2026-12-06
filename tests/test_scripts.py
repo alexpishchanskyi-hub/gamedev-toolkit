@@ -675,6 +675,52 @@ class SteamCheckTest(unittest.TestCase):
         self.assertEqual(steam_check.main([str(self.STEAM / "content")]), 2)  # no app_build script
         self.assertEqual(steam_check.main([]), 2)
 
+    def github(self, workspace, *args):
+        result = subprocess.run(
+            [sys.executable, steam_check.__file__, *args, "--format", "github", "--max", "1"],
+            cwd=workspace, env={**os.environ, "GITHUB_WORKSPACE": workspace}, capture_output=True, text=True,
+        )
+        self.assertEqual(result.returncode, 1, result.stderr)
+        return result.stdout.splitlines()
+
+    def test_github_format(self):
+        # Invoke the CLI from a checkout with a nested steam folder, as in a CI workflow.
+        with tempfile.TemporaryDirectory() as workspace:
+            game = Path(workspace) / "game,%"
+            shutil.copytree(self.STEAM, game)
+            lines = self.github(workspace, f"{game.name}/scripts")
+            # A build folder is reported by its own path, not the path joined to itself.
+            build = self.github(workspace, "--build", f"{game.name}/content")
+        self.assertEqual(len(lines), len(self.rep["findings"]))
+        self.assertTrue(any(line.startswith("::error file=game%2C%25/scripts/app_build_1000.vdf,line=7,"
+                                            "title=setlive-default::SetLive is \"default\".") for line in lines))
+        self.assertTrue(any(line.startswith("::warning file=game%2C%25/scripts/depot_build_1001.vdf,"
+                                            "title=unmapped-files::2 files in ../content") for line in lines))
+        self.assertTrue(build)
+        self.assertTrue(all(line.startswith(("::error file=game%2C%25/content,", "::warning file=game%2C%25/content,"))
+                            for line in build), build)
+
+    def test_annotation_escaping_and_file_level_notice(self):
+        finding = {"severity": "info", "code": "note:a,b", "path": "x", "line": None, "depot": "1001",
+                   "message": "first: 50%, done\r\nsecond"}
+        self.assertEqual(
+            steam_check.github_annotation("report,%0A:log", finding),
+            "::notice file=report%2C%250A%3Alog,title=note%3Aa%2Cb::first: 50%25, done%0D%0Asecond",
+        )
+        base = Path("/w/game").resolve()
+        self.assertEqual(steam_check.annotation_path(base, "../content/x.txt", base.parent), "content/x.txt")
+        self.assertEqual(steam_check.annotation_path(base, "game", base.parent), "game")
+        self.assertEqual(steam_check.annotation_path(base, "a.vdf", base / "elsewhere"), (base / "a.vdf").as_posix())
+
+    def test_explicit_formats_match_existing_outputs(self):
+        def output(*options):
+            with redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(steam_check.main([str(self.STEAM / "scripts"), *options]), 1)
+            return out.getvalue()
+
+        self.assertEqual(output("--format", "json"), output("--json"))
+        self.assertEqual(output("--format", "text"), output())
+
 
 class LuauLintTest(unittest.TestCase):
     PROJECT = FIX / "roblox_project"

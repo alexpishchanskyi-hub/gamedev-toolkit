@@ -25,6 +25,7 @@ python "${CLAUDE_SKILL_DIR}/scripts/steam_check.py" steam/scripts               
 python "${CLAUDE_SKILL_DIR}/scripts/steam_check.py" steam/scripts/app_build_1234560.vdf --assets marketing/steam
 python "${CLAUDE_SKILL_DIR}/scripts/steam_check.py" --build Builds/Windows                  # a build folder, no scripts yet
 python "${CLAUDE_SKILL_DIR}/scripts/steam_check.py" steam/scripts --json
+python "${CLAUDE_SKILL_DIR}/scripts/steam_check.py" steam/scripts --format github           # PR annotations in CI
 ```
 
 Exit code `0` = no errors, `1` = errors, `2` = nothing to check. It resolves the scripts the

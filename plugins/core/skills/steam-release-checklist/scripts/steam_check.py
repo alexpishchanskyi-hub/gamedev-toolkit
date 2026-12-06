@@ -14,7 +14,7 @@ Checks:
     sizes Steam no longer accepts, a library logo without transparency, missing required art
 
 Usage:
-  python steam_check.py SCRIPTS [SCRIPTS ...] [--assets DIR] [--json] [--max N]
+  python steam_check.py SCRIPTS [SCRIPTS ...] [--assets DIR] [--format text|json|github | --json] [--max N]
   python steam_check.py --build DIR [--assets DIR]
 SCRIPTS is an app_build_*.vdf file or a folder that contains them.
 Exit code: 0 = no errors, 1 = errors, 2 = nothing to check.
@@ -664,12 +664,39 @@ def human(n: int) -> str:
     return str(n)
 
 
+def annotation_path(base: Path, path: str, workspace: Path) -> str:
+    """A finding's path (relative to the report base, maybe with ../) as GitHub wants it: relative to the workspace."""
+    full = base if path == (base.name or base.as_posix()) and not (base / path).exists() else base / path
+    full = Path(os.path.normpath(full))
+    return full.relative_to(workspace).as_posix() if full.is_relative_to(workspace) else full.as_posix()
+
+
+def github_annotation(file: str, finding: dict) -> str:
+    """Format one GitHub Actions workflow command for this finding, at the given file path."""
+    def escape(value: str) -> str:
+        return value.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+
+    def property_value(value: str) -> str:
+        return escape(value).replace(":", "%3A").replace(",", "%2C")
+
+    level = {"error": "error", "warning": "warning", "info": "notice"}[finding["severity"]]
+    props = [f"file={property_value(file)}"]
+    if finding.get("line"):
+        props.append(f"line={finding['line']}")
+    props.append(f"title={property_value(finding['code'])}")
+    return f"::{level} {','.join(props)}::{escape(finding['message'])}"
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("scripts", nargs="*", help="app_build*.vdf files or folders containing them")
     ap.add_argument("--build", action="append", default=[], help="check a build folder as if it were one depot")
     ap.add_argument("--assets", help="folder with store/library artwork to check")
-    ap.add_argument("--json", action="store_true")
+    formats = ap.add_mutually_exclusive_group()
+    formats.add_argument("--format", choices=("text", "json", "github"), default="text",
+                         help="output format (default: text)")
+    formats.add_argument("--json", dest="format", action="store_const", const="json",
+                         help="alias for --format json")
     ap.add_argument("--max", type=int, default=200)
     a = ap.parse_args(argv)
     for stream in (sys.stdout, sys.stderr):
@@ -680,8 +707,13 @@ def main(argv=None) -> int:
     except FileNotFoundError as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
-    if a.json:
+    if a.format == "json":
         print(json.dumps(rep, indent=1, ensure_ascii=False))
+    elif a.format == "github":
+        workspace = Path(os.environ.get("GITHUB_WORKSPACE") or Path.cwd()).resolve()
+        base = Path(rep["base"])
+        for finding in rep["findings"]:
+            print(github_annotation(annotation_path(base, finding["path"], workspace), finding))
     else:
         for app in rep["apps"]:
             print(f"{app['script']}: AppID {app['app_id'] or '?'}, ContentRoot {app['content_root'] or '?'}"
