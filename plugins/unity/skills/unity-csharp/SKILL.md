@@ -32,6 +32,7 @@ in, use the base directory shown when the skill loaded.
 python "${CLAUDE_SKILL_DIR}/scripts/unity_csharp_lint.py" path/to/UnityProject             # whole project
 python "${CLAUDE_SKILL_DIR}/scripts/unity_csharp_lint.py" . --only Assets/Scripts/Player.cs  # just the files you changed
 python "${CLAUDE_SKILL_DIR}/scripts/unity_csharp_lint.py" . --json
+python "${CLAUDE_SKILL_DIR}/scripts/unity_csharp_lint.py" . --format github                  # PR annotations in CI
 ```
 
 Exit code `0` = no errors, `1` = errors, `2` = not a Unity project. `Assets/Plugins/` is
