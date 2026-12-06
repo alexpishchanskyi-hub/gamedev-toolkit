@@ -426,6 +426,44 @@ class LocCheckTest(unittest.TestCase):
         self.assertEqual(loc_check.main([str(FIX / "unity_project")]), 2)
         self.assertEqual(loc_check.main([str(self.LOC / "nope")]), 2)
 
+    def test_github_format(self):
+        # Invoke the CLI from a checkout with a nested locale folder, as in a CI workflow.
+        with tempfile.TemporaryDirectory() as workspace:
+            game = Path(workspace) / "game,%"
+            shutil.copytree(self.LOC, game)
+            result = subprocess.run(
+                [sys.executable, loc_check.__file__, game.name, "--code", f"{game.name}/godot_project",
+                 "--format", "github", "--max", "1"],
+                cwd=workspace, env={**os.environ, "GITHUB_WORKSPACE": workspace},
+                capture_output=True, text=True,
+            )
+        self.assertEqual(result.returncode, 1, result.stderr)
+        lines = result.stdout.splitlines()
+        self.assertEqual(len(lines), len(self.rep["findings"]))
+        self.assertIn("::error file=game%2C%25/godot_project/locale/ui.csv,line=2,title=placeholder-mismatch::"
+                      "[de] HELLO - missing {name}; unknown {nom}", lines)
+        self.assertIn("::warning file=game%2C%25/godot_project/locale/de.po,title=not-registered::"
+                      "Not listed in Project Settings > Localization > Translations, so Godot never loads it.", lines)
+        self.assertIn("::warning file=game%2C%25/godot_project/locale/ui.csv,line=8,title=missing-translation::"
+                      "[de] 1 of 9 strings untranslated: MENU_TITLE", lines)
+
+    def test_annotation_escaping_and_file_level_notice(self):
+        finding = {"severity": "info", "code": "note:a,b", "file": "report,%0A:log", "line": None,
+                   "locale": "fr", "key": "50%\nkey", "message": "first: 50%, done\r\nsecond"}
+        self.assertEqual(
+            loc_check.github_annotation(Path("."), finding),
+            "::notice file=report%2C%250A%3Alog,title=note%3Aa%2Cb::[fr] 50%25%0Akey - first: 50%25, done%0D%0Asecond",
+        )
+
+    def test_explicit_formats_match_existing_outputs(self):
+        def output(*options):
+            with redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(loc_check.main([str(self.LOC), *options]), 1)
+            return out.getvalue()
+
+        self.assertEqual(output("--format", "json"), output("--json"))
+        self.assertEqual(output("--format", "text"), output())
+
     def test_plural_forms_language(self):
         def po(lang, plural_forms):
             return (f'msgid ""\nmsgstr ""\n"Language: {lang}\\n"\n"Plural-Forms: {plural_forms}\\n"\n\n'

@@ -19,7 +19,7 @@ Checks:
 
 Usage:
   python loc_check.py PATH [PATH ...] [--source en] [--code DIR] [--strict] [--max-ratio 1.5]
-                      [--json] [--max N]
+                      [--format text|json|github | --json] [--max N]
 Exit code: 0 = no errors, 1 = errors, 2 = no translation files found.
 """
 from __future__ import annotations
@@ -752,6 +752,28 @@ def check(paths: list[Path], source: str | None = None, code: Path | None = None
     return {"base": str(base), "tables": report_tables, "summary": summary, "findings": [asdict(f) for f in findings]}
 
 
+def github_annotation(base: Path, finding: dict) -> str:
+    """Format one GitHub Actions workflow command for this finding."""
+    def escape(value: str) -> str:
+        return value.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+
+    def property_value(value: str) -> str:
+        return escape(value).replace(":", "%3A").replace(",", "%2C")
+
+    level = {"error": "error", "warning": "warning", "info": "notice"}[finding["severity"]]
+    file = (base / finding["file"]).as_posix()
+    props = [f"file={property_value(file)}"]
+    if finding.get("line"):
+        props.append(f"line={finding['line']}")
+    props.append(f"title={property_value(finding['code'])}")
+    message = finding["message"]
+    if finding.get("key"):
+        message = f"{finding['key']} - {message}"
+    if finding.get("locale"):
+        message = f"[{finding['locale']}] {message}"
+    return f"::{level} {','.join(props)}::{escape(message)}"
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("paths", nargs="*", default=["."], help="translation files or folders to scan")
@@ -761,7 +783,11 @@ def main(argv=None) -> int:
     ap.add_argument("--max-ratio", type=float, default=MAX_RATIO,
                     help=f"note translations wider than this many times the source (default {MAX_RATIO}, 0 = off); "
                          f"sources under {MIN_RATIO_WIDTH} columns are skipped")
-    ap.add_argument("--json", action="store_true")
+    formats = ap.add_mutually_exclusive_group()
+    formats.add_argument("--format", choices=("text", "json", "github"), default="text",
+                         help="output format (default: text)")
+    formats.add_argument("--json", dest="format", action="store_const", const="json",
+                         help="alias for --format json")
     ap.add_argument("--max", type=int, default=200)
     a = ap.parse_args(argv)
     if a.max_ratio < 0:
@@ -774,8 +800,15 @@ def main(argv=None) -> int:
     except FileNotFoundError as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
-    if a.json:
+    if a.format == "json":
         print(json.dumps(rep, indent=1, ensure_ascii=False))
+    elif a.format == "github":
+        workspace = Path(os.environ.get("GITHUB_WORKSPACE") or Path.cwd()).resolve()
+        base = Path(rep["base"])
+        if base.is_relative_to(workspace):
+            base = base.relative_to(workspace)
+        for finding in rep["findings"]:
+            print(github_annotation(base, finding))
     else:
         for t in rep["tables"]:
             locs = []
