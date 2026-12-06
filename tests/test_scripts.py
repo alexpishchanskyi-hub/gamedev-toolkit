@@ -225,6 +225,48 @@ class UnityCheckTest(unittest.TestCase):
             found = {f["code"] for f in unity_check.check(proj)["findings"]}
             self.assertIn("gitignore-library", found)
 
+    def test_github_format(self):
+        # Invoke the CLI from a checkout with a nested project, as in a CI workflow.
+        with tempfile.TemporaryDirectory() as workspace:
+            game = Path(workspace) / "game,%"
+            shutil.copytree(FIX / "unity_project", game)
+            result = subprocess.run(
+                [sys.executable, unity_check.__file__, game.name, "--format", "github", "--max", "1"],
+                cwd=workspace, env={**os.environ, "GITHUB_WORKSPACE": workspace}, capture_output=True, text=True,
+            )
+        self.assertEqual(result.returncode, 1, result.stderr)
+        lines = result.stdout.splitlines()
+        self.assertEqual(len(lines), len(self.rep["findings"]))
+        self.assertTrue(any(line.startswith("::error file=game%2C%25/Assets/Textures/hero.png,title=missing-meta::")
+                            for line in lines))
+        self.assertTrue(any(line.startswith("::warning file=game%2C%25/Assets/Scripts/Deleted.cs.meta,"
+                                            "title=orphan-meta::") for line in lines))
+
+    def test_annotation_paths_and_escaping(self):
+        workspace = Path("/w").resolve()
+        project = workspace / "game"
+
+        def path(code, p):
+            return unity_check.annotation_path(project, {"code": code, "path": p}, workspace)
+
+        self.assertEqual(path("missing-meta", "Assets/a.png"), "game/Assets/a.png")
+        self.assertEqual(path("gitignore-meta", str(workspace / ".gitignore")), ".gitignore")  # absolute path
+        self.assertEqual(path("generated-tracked", "Library, Temp"), "game")
+        self.assertEqual(unity_check.annotation_path(project, {"code": "x", "path": "a"}, project / "sub"),
+                         (project / "a").as_posix())
+        finding = {"severity": "info", "code": "note:a,b", "message": "first: 50%, done\r\nsecond"}
+        self.assertEqual(unity_check.github_annotation("report,%0A:log", finding),
+                         "::notice file=report%2C%250A%3Alog,title=note%3Aa%2Cb::first: 50%25, done%0D%0Asecond")
+
+    def test_explicit_formats_match_existing_outputs(self):
+        def output(*options):
+            with redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(unity_check.main([str(FIX / "unity_project"), *options]), 1)
+            return out.getvalue()
+
+        self.assertEqual(output("--format", "json"), output("--json"))
+        self.assertEqual(output("--format", "text"), output())
+
 
 class AsmdefGraphTest(unittest.TestCase):
     PROJECT = FIX / "unity_asmdef_project"
