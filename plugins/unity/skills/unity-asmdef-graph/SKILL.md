@@ -25,6 +25,7 @@ in, use the base directory shown when the skill loaded.
 ```bash
 python "${CLAUDE_SKILL_DIR}/scripts/asmdef_graph.py" path/to/UnityProject              # report + assembly table
 python "${CLAUDE_SKILL_DIR}/scripts/asmdef_graph.py" . --json                         # for parsing
+python "${CLAUDE_SKILL_DIR}/scripts/asmdef_graph.py" . --format github                 # PR annotations in CI
 python "${CLAUDE_SKILL_DIR}/scripts/asmdef_graph.py" . --graph mermaid > assemblies.mmd
 ```
 
