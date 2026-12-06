@@ -18,7 +18,7 @@ Checks:
   * require(assetId), loadstring, getfenv/setfenv
 
 Usage:
-  python luau_lint.py [PROJECT_DIR] [--include-packages] [--json] [--max N]
+  python luau_lint.py [PROJECT_DIR] [--include-packages] [--format text|json|github | --json] [--max N]
 Exit code: 0 = no errors, 1 = errors, 2 = no .luau/.lua files found.
 """
 from __future__ import annotations
@@ -441,11 +441,32 @@ def check(root: Path, include_packages: bool = False) -> dict:
     }
 
 
+def github_annotation(project: Path, finding: dict) -> str:
+    """Format one GitHub Actions workflow command for this finding."""
+    def escape(value: str) -> str:
+        return value.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+
+    def property_value(value: str) -> str:
+        return escape(value).replace(":", "%3A").replace(",", "%2C")
+
+    level = {"error": "error", "warning": "warning", "info": "notice"}[finding["severity"]]
+    file = (project / finding["file"]).as_posix()
+    props = [f"file={property_value(file)}"]
+    if finding.get("line"):
+        props.append(f"line={finding['line']}")
+    props.append(f"title={property_value(finding['code'])}")
+    return f"::{level} {','.join(props)}::{escape(finding['message'])}"
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("project", nargs="?", default=".")
     ap.add_argument("--include-packages", action="store_true", help="also lint Wally Packages/ folders")
-    ap.add_argument("--json", action="store_true")
+    formats = ap.add_mutually_exclusive_group()
+    formats.add_argument("--format", choices=("text", "json", "github"), default="text",
+                         help="output format (default: text)")
+    formats.add_argument("--json", dest="format", action="store_const", const="json",
+                         help="alias for --format json")
     ap.add_argument("--max", type=int, default=200)
     a = ap.parse_args(argv)
     for stream in (sys.stdout, sys.stderr):
@@ -456,8 +477,15 @@ def main(argv=None) -> int:
     except FileNotFoundError as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
-    if a.json:
+    if a.format == "json":
         print(json.dumps(rep, indent=1, ensure_ascii=False))
+    elif a.format == "github":
+        workspace = Path(os.environ.get("GITHUB_WORKSPACE") or Path.cwd()).resolve()
+        project = Path(rep["project"])
+        if project.is_relative_to(workspace):
+            project = project.relative_to(workspace)
+        for finding in rep["findings"]:
+            print(github_annotation(project, finding))
     else:
         c = rep["counts"]
         print(f"{sum(c.values())} files ({', '.join(f'{v} {k}' for k, v in sorted(c.items()))})"
