@@ -8,7 +8,7 @@
 
 [![ci](https://img.shields.io/github/actions/workflow/status/flxnsee/gamedev-toolkit/ci.yml?branch=main&style=flat-square&label=ci&logo=githubactions&logoColor=white)](https://github.com/flxnsee/gamedev-toolkit/actions/workflows/ci.yml)
 [![license: MIT](https://img.shields.io/badge/license-MIT-3fb950?style=flat-square)](LICENSE)
-[![skills: 18](https://img.shields.io/badge/skills-19-8957e5?style=flat-square)](#-skills)
+[![skills: 20](https://img.shields.io/badge/skills-20-8957e5?style=flat-square)](#-skills)
 [![Agent Skills](https://img.shields.io/badge/Agent%20Skills-compatible-2ea44f?style=flat-square)](https://agentskills.io/specification)
 [![evals](https://img.shields.io/badge/evals-22%20tasks-d29922?style=flat-square)](evals/)
 
@@ -67,7 +67,7 @@ More options under [Install](#-install).
 
 ## 🧰 Skills
 
-Six plugins, 19 skills. Install only the engines you use. ✅ marks skills that ship a script
+Six plugins, 20 skills. Install only the engines you use. ✅ marks skills that ship a script
 which runs against your project.
 
 <table>
@@ -94,6 +94,7 @@ which runs against your project.
 | `godot4-gdscript` | Typed, idiomatic Godot 4 GDScript + full Godot 3 → 4 migration table | |
 | `godot-project-lint` | Godot 3 leftovers, missing `res://` files, UID-rescued stale paths, path letter-case bugs | ✅ |
 | `godot-headless-ci` | Headless import/test/export + GitHub Actions template that releases on tags | ✅ |
+| `godot-scene-builder` | Builds `.tscn` scenes from a JSON spec through headless Godot: every type, property and path checked, nothing saved on errors | ✅ |
 
 #### <img src="https://cdn.simpleicons.org/blender/e87d0d" width="16" height="16" alt=""> `blender`
 
@@ -251,6 +252,8 @@ Every skill is checked in CI on **Linux, Windows and macOS**:
 - **Fixture tests:** `tests/` has fixture projects with planted bugs for Godot, Unity, Unreal,
   Roblox and translation files. Each checker must find every one and report nothing on the clean files.
 - **Real Blender:** the scene audit and all four export presets run against a real Blender in CI.
+- **Real Godot:** the scene builder's examples are built with Godot 4.3 and 4.7 in CI, then
+  reloaded and linted.
 - **Evals:** [`evals/`](evals/) measures whether the skills actually help: 22 realistic tasks,
   each run by an agent with and without the skills and scored by these checkers.
 
@@ -295,10 +298,10 @@ wrong fixes fail) without spending tokens.
 - [x] Skill bodies half as long with the same eval results (0.5.0)
 - [x] `unity-addressables-audit`: duplicate bundle dependencies, broken keys, path mismatches (0.6.0)
 - [x] `--format github` pull request annotations from every project checker (0.6.0)
+- [x] `godot-scene-builder`: create scenes from a spec through headless Godot (unreleased)
 
 **Next up**
 
-- [ ] `godot-scene-builder`: create scenes and node trees from a spec through Godot's headless API
 - [ ] `unreal-blueprint-audit` via editor Python
 - [ ] `blender-lod-generator`, `blender-collision-from-mesh`, texture baking presets
 - [ ] `game-save-system`, `game-input-remapping`

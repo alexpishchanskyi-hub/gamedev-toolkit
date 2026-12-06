@@ -1,0 +1,38 @@
+{
+  "root": {
+    "name": "PauseMenu",
+    "type": "CanvasLayer",
+    "properties": {"layer": 10, "process_mode": "Always", "visible": false},
+    "children": [
+      {
+        "name": "Panel",
+        "type": "PanelContainer",
+        "properties": {"position": [440, 220]},
+        "children": [
+          {
+            "name": "Buttons",
+            "type": "VBoxContainer",
+            "properties": {"theme_override_constants/separation": 12},
+            "children": [
+              {
+                "name": "Title",
+                "type": "Label",
+                "properties": {"text": "Paused", "horizontal_alignment": "Center"}
+              },
+              {
+                "name": "Resume",
+                "type": "Button",
+                "properties": {"text": "Resume", "unique_name_in_owner": true}
+              },
+              {
+                "name": "Quit",
+                "type": "Button",
+                "properties": {"text": "Quit to menu", "unique_name_in_owner": true}
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
