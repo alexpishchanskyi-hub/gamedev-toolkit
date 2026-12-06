@@ -204,8 +204,8 @@ python plugins/roblox/skills/roblox-luau-lint/scripts/luau_lint.py path/to/rojo-
 blender -b model.blend --python plugins/blender/skills/blender-scene-audit/scripts/scene_audit.py
 ```
 
-In GitHub Actions, pass `--format github` to the Godot linter to annotate findings on the
-affected files and lines.
+In GitHub Actions, pass `--format github` to any of these checkers except the Blender
+scene audit to annotate findings on the affected files and lines.
 
 </details>
 
@@ -293,6 +293,8 @@ wrong fixes fail) without spending tokens.
 - [x] `unity-csharp`: C# linter for the project's Unity version, Input System and packages (0.5.0)
 - [x] Translation length and plural-rule checks, Steam depots that share files (0.5.0)
 - [x] Skill bodies half as long with the same eval results (0.5.0)
+- [x] `unity-addressables-audit`: duplicate bundle dependencies, broken keys, path mismatches (0.6.0)
+- [x] `--format github` pull request annotations from every project checker (0.6.0)
 
 **Next up**
 
