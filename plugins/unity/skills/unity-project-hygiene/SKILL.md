@@ -23,6 +23,7 @@ in, use the base directory shown when the skill loaded.
 ```bash
 python "${CLAUDE_SKILL_DIR}/scripts/unity_meta_check.py" path/to/UnityProject
 python "${CLAUDE_SKILL_DIR}/scripts/unity_meta_check.py" . --json
+python "${CLAUDE_SKILL_DIR}/scripts/unity_meta_check.py" . --format github   # PR annotations in CI
 ```
 
 Exit code `0` = clean, `1` = errors, `2` = not a Unity project (needs `Assets/` and
