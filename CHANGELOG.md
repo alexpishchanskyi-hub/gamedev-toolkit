@@ -4,10 +4,14 @@ All notable changes to this project are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); each plugin carries its own version in
 `plugin.json`.
 
-## [Unreleased]
+## [0.6.0] - 2026-12-06
+
+An Addressables audit for Unity, and GitHub pull request annotations from every project
+checker (all but the Blender scene audit).
+core and unity move to 0.4.0; roblox and unreal to 0.2.0.
 
 ### Added
-- **unity**: `unity-addressables-audit` with `addressables_audit.py` (#22). Checks the
+- **unity** 0.4.0: `unity-addressables-audit` with `addressables_audit.py` (#22). Checks the
   Addressables groups, profiles and loading code on disk, without Unity: assets copied into
   the bundles of several groups, assets built into both the player and a bundle (addressable
   assets in `Resources/`, addressable scenes in the build settings, assets used by build
@@ -16,6 +20,13 @@ All notable changes to this project are documented here. Versions follow
   out, groups whose build and load paths disagree in any profile, duplicate addresses, and
   scripts that load without releasing. Supports `--json` and `--format github`.
 - Fixture project and tests for the Addressables audit.
+- `--format github` in the remaining project checkers (#18): `loc_check.py`, `steam_check.py`
+  (core), `unity_meta_check.py`, `asmdef_graph.py`, `unity_csharp_lint.py` (unity),
+  `ue_project_check.py` (unreal) and `luau_lint.py` (roblox). Each prints one GitHub Actions
+  workflow command per finding, so findings show on the pull request diff. Paths are made
+  relative to `GITHUB_WORKSPACE`; `--json` stays an alias for `--format json`, and text
+  output and exit codes are unchanged. `loc_check.py` puts the locale and key in the
+  message; findings that name several folders (`generated-tracked`) point at the project.
 
 ## [0.5.0] - 2026-12-04
 
