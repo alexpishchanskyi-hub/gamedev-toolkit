@@ -326,6 +326,43 @@ class AsmdefGraphTest(unittest.TestCase):
         self.assertIn("class n_Game_AI cycle", graph)
         self.assertIn("n_Game_AI -> n_Game_Combat;", asmdef_graph.render_graph(self.rep, "dot"))
 
+    def test_github_format(self):
+        # Invoke the CLI from a checkout with a nested project, as in a CI workflow.
+        with tempfile.TemporaryDirectory() as workspace:
+            game = Path(workspace) / "game,%"
+            shutil.copytree(self.PROJECT, game)
+            result = subprocess.run(
+                [sys.executable, asmdef_graph.__file__, game.name, "--format", "github", "--max", "1"],
+                cwd=workspace, env={**os.environ, "GITHUB_WORKSPACE": workspace}, capture_output=True, text=True,
+            )
+        self.assertEqual(result.returncode, 1, result.stderr)
+        lines = result.stdout.splitlines()
+        self.assertEqual(len(lines), len(self.rep["findings"]))
+        self.assertTrue(any(line.startswith("::error file=game%2C%25/Assets/Game/Gameplay/Player.cs,line=3,"
+                                            "title=editor-api-in-player-code::") for line in lines))
+        self.assertTrue(any(line.startswith("::error file=game%2C%25/Assets/Game/UI,title=multiple-asmdef::")
+                            for line in lines))
+
+    def test_annotation_escaping_and_project_level_notice(self):
+        finding = {"severity": "info", "code": "note:a,b", "path": "report,%0A:log", "line": None,
+                   "message": "first: 50%, done\r\nsecond"}
+        self.assertEqual(
+            asmdef_graph.github_annotation(Path("."), finding),
+            "::notice file=report%2C%250A%3Alog,title=note%3Aa%2Cb::first: 50%25, done%0D%0Asecond",
+        )
+        predefined = {"severity": "error", "code": "cycle", "path": "", "line": None, "message": "m"}
+        self.assertEqual(asmdef_graph.github_annotation(Path("game"), predefined), "::error file=game,title=cycle::m")
+
+    def test_explicit_formats_match_existing_outputs(self):
+        def output(*options):
+            with redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(asmdef_graph.main([str(self.PROJECT), *options]), 1)
+            return out.getvalue()
+
+        self.assertEqual(output("--format", "json"), output("--json"))
+        self.assertEqual(output("--format", "text"), output())
+        self.assertEqual(output("--format", "github", "--graph", "dot"), output("--graph", "dot"))
+
 
 class LocCheckTest(unittest.TestCase):
     LOC = FIX / "localization"
