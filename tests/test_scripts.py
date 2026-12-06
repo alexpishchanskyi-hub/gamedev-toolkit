@@ -801,6 +801,47 @@ class UnrealCheckTest(unittest.TestCase):
         self.assertTrue(self.has("no-lfs"))
         self.assertTrue(self.has("gitignore-incomplete"))
 
+    def test_github_format(self):
+        # Invoke the CLI from a checkout with a nested project, as in a CI workflow.
+        with tempfile.TemporaryDirectory() as workspace:
+            game = Path(workspace) / "game,%"
+            shutil.copytree(FIX / "ue_project", game)
+            result = subprocess.run(
+                [sys.executable, ue_check.__file__, game.name, "--format", "github", "--max", "1"],
+                cwd=workspace, env={**os.environ, "GITHUB_WORKSPACE": workspace}, capture_output=True, text=True,
+            )
+        self.assertEqual(result.returncode, 1, result.stderr)
+        lines = result.stdout.splitlines()
+        self.assertEqual(len(lines), len(self.rep["findings"]))
+        self.assertTrue(any(line.startswith("::error file=game%2C%25/Source/MyGame/Public/EnemyBase.h,line=27,"
+                                            "title=missing-generated-body::") for line in lines))
+        self.assertTrue(any(line.startswith("::error file=game%2C%25/MyGame.uproject,title=module-missing::")
+                            for line in lines))
+
+    def test_annotation_paths_and_escaping(self):
+        workspace = Path("/w").resolve()
+        project = workspace / "game"
+
+        def path(code, p):
+            return ue_check.annotation_path(project, {"code": code, "path": p}, workspace)
+
+        self.assertEqual(path("no-lfs", ".gitattributes"), "game/.gitattributes")
+        self.assertEqual(path("generated-tracked", "Binaries, Saved"), "game")
+        self.assertEqual(ue_check.annotation_path(project, {"code": "x", "path": "a"}, project / "sub"),
+                         (project / "a").as_posix())
+        finding = {"severity": "info", "code": "note:a,b", "line": 0, "message": "first: 50%, done\r\nsecond"}
+        self.assertEqual(ue_check.github_annotation("report,%0A:log", finding),
+                         "::notice file=report%2C%250A%3Alog,title=note%3Aa%2Cb::first: 50%25, done%0D%0Asecond")
+
+    def test_explicit_formats_match_existing_outputs(self):
+        def output(*options):
+            with redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(ue_check.main([str(FIX / "ue_project"), *options]), 1)
+            return out.getvalue()
+
+        self.assertEqual(output("--format", "json"), output("--json"))
+        self.assertEqual(output("--format", "text"), output())
+
 
 class GenRepoFilesTest(unittest.TestCase):
     def setUp(self):

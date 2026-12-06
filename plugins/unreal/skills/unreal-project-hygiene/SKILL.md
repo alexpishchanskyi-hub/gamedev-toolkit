@@ -19,6 +19,7 @@ in, use the base directory shown when the skill loaded.
 ```bash
 python "${CLAUDE_SKILL_DIR}/scripts/ue_project_check.py" path/to/ProjectFolder        # folder containing the .uproject
 python "${CLAUDE_SKILL_DIR}/scripts/ue_project_check.py" . --json
+python "${CLAUDE_SKILL_DIR}/scripts/ue_project_check.py" . --format github           # PR annotations in CI
 ```
 
 Exit code `0` = no errors, `1` = errors, `2` = no `.uproject` found.
