@@ -4,6 +4,23 @@ All notable changes to this project are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); each plugin carries its own version in
 `plugin.json`.
 
+## [Unreleased]
+
+### Added
+- **godot** 0.3.0: `godot-scene-builder` with `build_scene.gd` (#23). Builds `.tscn` scenes
+  from a small JSON spec (nodes, types, `class_name` types, scripts, properties, groups,
+  instanced child scenes) by running Godot headless and saving with `ResourceSaver`, so Godot
+  writes a valid file for its own version. Every type, property name, value, script base type
+  and `res://` path is checked first, with close matches for misspelt names; properties
+  scenes don't store (`global_position`, script variables without `@export`) and duplicate
+  sibling names are reported, and nothing is saved while any problem remains. Values are
+  converted to the property's type: vectors, colors, enums by name, new or loaded resources,
+  exported node references, polygons. Supports `--check`, `--force` and `--json`; refuses to
+  overwrite a scene without `--force`.
+- Example specs for a player, a level and a pause menu, a fixture project, and a
+  `godot-smoke` CI job that builds them with Godot 4.3 and 4.7.2, reloads the scenes and
+  runs `godot_lint.py` on them.
+
 ## [0.6.0] - 2026-12-06
 
 An Addressables audit for Unity, and GitHub pull request annotations from every project

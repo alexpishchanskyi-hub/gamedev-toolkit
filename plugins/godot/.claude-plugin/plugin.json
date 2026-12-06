@@ -1,7 +1,7 @@
 {
   "name": "godot",
-  "version": "0.2.1",
-  "description": "Godot 4 skills: idiomatic GDScript, a project linter and headless CI.",
+  "version": "0.3.0",
+  "description": "Godot 4 skills: idiomatic GDScript, a project linter, a scene builder and headless CI.",
   "author": {
     "name": "flxnsee",
     "url": "https://github.com/flxnsee"

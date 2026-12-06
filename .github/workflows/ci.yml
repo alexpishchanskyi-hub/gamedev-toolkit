@@ -61,3 +61,34 @@ jobs:
         run: ~/blender/blender --version | head -1
       - name: Blender smoke test (audit + export for every engine)
         run: BLENDER="$HOME/blender/blender" python3 -m unittest tests.test_blender -v
+
+  godot-smoke:
+    # Builds the godot-scene-builder examples with a real Godot: the oldest supported version
+    # and the newest stable one.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        godot: ["4.3", "4.7.2"]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache Godot
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: ~/godot
+          key: godot-${{ matrix.godot }}-stable-linux-x86_64
+      - name: Download Godot ${{ matrix.godot }}
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          TAG="${{ matrix.godot }}-stable"
+          mkdir -p ~/godot
+          curl -fsSL --retry 3 -o /tmp/godot.zip \
+            "https://github.com/godotengine/godot-builds/releases/download/${TAG}/Godot_v${TAG}_linux.x86_64.zip"
+          unzip -q /tmp/godot.zip -d ~/godot
+          mv ~/godot/Godot_v${TAG}_linux.x86_64 ~/godot/godot
+      - name: Godot version
+        run: ~/godot/godot --headless --version
+      - name: Scene builder smoke test (build the examples, check refusals)
+        run: GODOT="$HOME/godot/godot" python3 -m unittest tests.test_godot_scene_builder -v

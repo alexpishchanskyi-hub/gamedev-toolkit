@@ -1,0 +1,31 @@
+{
+  "root": {
+    "name": "Player",
+    "type": "CharacterBody2D",
+    "script": "res://player/player.gd",
+    "groups": ["player"],
+    "properties": {
+      "speed": 220,
+      "facing": "LEFT"
+    },
+    "children": [
+      {
+        "name": "Sprite",
+        "type": "Sprite2D",
+        "properties": {"texture": "res://icon.svg", "scale": [0.25, 0.25]}
+      },
+      {
+        "name": "Collision",
+        "type": "CollisionShape2D",
+        "properties": {
+          "shape": {"type": "CapsuleShape2D", "properties": {"radius": 10, "height": 32}}
+        }
+      },
+      {
+        "name": "Camera",
+        "type": "Camera2D",
+        "properties": {"position_smoothing_enabled": true, "process_callback": "Physics"}
+      }
+    ]
+  }
+}

@@ -1,0 +1,8 @@
+[gd_scene format=3]
+
+[node name="HUD" type="CanvasLayer"]
+
+[node name="Score" type="Label" parent="."]
+offset_left = 16.0
+offset_top = 16.0
+text = "0"

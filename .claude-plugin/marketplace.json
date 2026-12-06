@@ -18,7 +18,7 @@
     {
       "name": "godot",
       "source": "./plugins/godot",
-      "description": "Godot 4 skills: idiomatic GDScript, a project linter (Godot 3 leftovers, broken res:// paths) and headless CI."
+      "description": "Godot 4 skills: idiomatic GDScript, a project linter (Godot 3 leftovers, broken res:// paths), scenes built from a spec through headless Godot, and headless CI."
     },
     {
       "name": "unity",

@@ -1,0 +1,9 @@
+; Fixture for godot-scene-builder. The tests build the skill's example specs into a copy of it.
+
+config_version=5
+
+[application]
+
+config/name="Scene Builder Fixture"
+config/features=PackedStringArray("4.3")
+config/icon="res://icon.svg"

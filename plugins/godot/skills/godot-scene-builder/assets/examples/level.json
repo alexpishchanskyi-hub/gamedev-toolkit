@@ -1,0 +1,50 @@
+{
+  "root": {
+    "name": "Level1",
+    "type": "Node2D",
+    "children": [
+      {"name": "SpawnPoint", "type": "Marker2D", "properties": {"position": [64, 280]}},
+      {
+        "name": "Player",
+        "scene": "res://player/player.tscn",
+        "properties": {"position": [64, 280], "speed": 260, "spawn_point": "../SpawnPoint"}
+      },
+      {
+        "name": "Ground",
+        "type": "StaticBody2D",
+        "properties": {"position": [320, 340]},
+        "children": [
+          {
+            "name": "Collision",
+            "type": "CollisionShape2D",
+            "properties": {"shape": {"type": "RectangleShape2D", "properties": {"size": [640, 40]}}}
+          },
+          {
+            "name": "Visual",
+            "type": "Polygon2D",
+            "properties": {"color": "#3a5a40", "polygon": [[-320, -20], [320, -20], [320, 20], [-320, 20]]}
+          }
+        ]
+      },
+      {
+        "name": "Coins",
+        "type": "Node2D",
+        "children": [
+          {
+            "name": "Coin1",
+            "type": "Coin",
+            "properties": {"position": [200, 280], "rotation_degrees": 45, "value": 5},
+            "children": [
+              {
+                "name": "Collision",
+                "type": "CollisionShape2D",
+                "properties": {"shape": {"type": "CircleShape2D", "properties": {"radius": 8}}}
+              }
+            ]
+          }
+        ]
+      },
+      {"name": "HUD", "scene": "res://ui/hud.tscn"}
+    ]
+  }
+}
