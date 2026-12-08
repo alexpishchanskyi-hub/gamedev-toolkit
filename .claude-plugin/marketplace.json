@@ -6,32 +6,32 @@
   },
   "plugins": [
     {
-      "name": "core",
+      "name": "gamedev-toolkit-core",
       "source": "./plugins/core",
       "description": "Engine-agnostic skills: repo setup with Git LFS, translation file checks, Steam release checks, game feel, performance budgets."
     },
     {
-      "name": "blender",
+      "name": "gamedev-toolkit-blender",
       "source": "./plugins/blender",
       "description": "Blender skills: game-readiness scene audit and one-command export to Godot, Unity or Unreal."
     },
     {
-      "name": "godot",
+      "name": "gamedev-toolkit-godot",
       "source": "./plugins/godot",
       "description": "Godot 4 skills: idiomatic GDScript, a project linter (Godot 3 leftovers, broken res:// paths), scenes built from a spec through headless Godot, and headless CI."
     },
     {
-      "name": "unity",
+      "name": "gamedev-toolkit-unity",
       "source": "./plugins/unity",
       "description": "Unity skills: version-aware C# linting and conventions, .meta/GUID hygiene, assembly definition graph and checks, Addressables audit, batchmode tests and builds."
     },
     {
-      "name": "unreal",
+      "name": "gamedev-toolkit-unreal",
       "source": "./plugins/unreal",
       "description": "Unreal Engine 5 skills: C++ gameplay conventions and a project hygiene checker."
     },
     {
-      "name": "roblox",
+      "name": "gamedev-toolkit-roblox",
       "source": "./plugins/roblox",
       "description": "Roblox skills: modern, secure Luau (client/server split, remotes, data stores) and a Luau linter for Rojo projects."
     }
